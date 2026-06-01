@@ -196,25 +196,49 @@ deployment, the database upload completed, the vector upload needed a retry, and
 a lightweight `/health` keepalive helped keep the Machine available during the
 second upload.
 
-For the 3M upload, direct SFTP of a 1.28GB SQLite file was not reliable enough.
-The working chunked archive transfer path was:
+For a full-corpus upload, direct SFTP of a large SQLite file is not reliable
+enough. Use a resumable chunked archive transfer instead. The 2026-06-01
+promotion packed the 3,058,361-paper artifact into a 2,554,821,139-byte archive
+and uploaded 39 chunks:
 
 1. Create a local compressed archive containing `paper_recommender_1m.db` and
    `vectors_1m_int8_mmap/`.
 2. Split the archive into 64MB chunks.
-3. Upload chunks to `/app/data/upload_3m_chunks/`.
-4. Verify `wc -c /app/data/upload_3m_chunks/part_*` matches the local archive
-   size.
-5. Stop the keepalive, restart the Machine to release old file handles, remove
-   the old 1M artifacts, then stream extract without creating another archive
-   copy on the volume:
+3. Stop and restart the Machine to release old mmap file handles. Remove the
+   old serving artifacts, create a fresh `/app/data/upload_chunks/` directory,
+   and accept the resulting deployment downtime.
+4. Keep the Machine awake with lightweight `/health` requests while uploading
+   chunks. If an upload is interrupted, remove only the incomplete chunk and
+   resume from that chunk. `fly sftp put` intentionally refuses to overwrite
+   an existing remote file.
+5. Before extraction, verify the remote chunk count, total byte count, and
+   SHA-256 against the local archive:
 
 ```sh
-cat /app/data/upload_3m_chunks/part_* | tar -xzf - -C /app/data
+cd /app/data/upload_chunks
+du -cb part_* | tail -1
+find . -maxdepth 1 -type f -name 'part_*' | wc -l
+cat part_* | sha256sum
 ```
 
-6. Remove `/app/data/upload_3m_chunks/` after extraction.
-7. Add the deployed SQLite status index if the uploaded database does not
+6. On the 4GB volume, do not keep every uploaded chunk while also extracting
+   the full artifact. After the checksum passes, stream chunks into `tar` and
+   delete each consumed chunk immediately:
+
+```sh
+cd /app/data/upload_chunks
+for part in part_*; do
+  cat "$part"
+  rm -f "$part"
+done | tar -xzf - -C /app/data
+cd /app/data
+rmdir upload_chunks
+```
+
+7. Restart the Machine so the API opens the new DB and mmap files.
+8. Run the deployment smoke test and collect evidence before stopping the
+   Machine again.
+9. Add the deployed SQLite status index if the uploaded database does not
    already have it:
 
 ```sql
@@ -257,11 +281,23 @@ The 3M exact `int8_mmap` baseline was correct but slow on the current 1GB
 candidate membership checks with a one-time candidate ID lookup, the filtered
 production request took 1.880s and the unfiltered request took 0.617s.
 
+The 2026-06-01 daily-catch-up promotion deployed 3,058,361 indexed papers
+through OAI datestamp `2026-05-29`. The smoke test passed with
+`index_kind=ivf_int8_mmap`. A warm unfiltered top-10 request returned in 0.787s,
+and the same request filtered to `cs.CL + cs.LG` returned in 2.322s.
+
 ## Cleanup
 
-If the bill estimate looks wrong, stop before experimenting further. To remove
-the deployment, delete the app and confirm no volumes or managed services remain
-in the Fly dashboard:
+If the bill estimate looks wrong, stop before experimenting further. Stopping
+the Machine reduces compute usage but does not delete the volume:
+
+```powershell
+fly machine stop 2872010f093248 --app paper-recommender-72yh
+```
+
+To remove the deployment and its recoverable volume, delete the app only after
+explicit approval and confirm no volumes or managed services remain in the Fly
+dashboard:
 
 ```powershell
 fly apps destroy paper-recommender-72yh

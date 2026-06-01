@@ -6,10 +6,10 @@ Build a low-cost paper recommendation web service using arXiv metadata. The serv
 
 The current MVP uses a Fly.io low-cost deployment: one small Machine, one 4GB
 local volume, local SQLite, and a local vector index. The deployed corpus now
-contains 3,000,000 indexed papers. Earlier Oracle Cloud Always Free and low-cost
-VPS options remain fallback targets, but the active deployment path is Fly.io
-because the user could register billing there and the architecture stayed
-file-based.
+contains 3,058,361 indexed papers up to OAI datestamp `2026-05-29`. Earlier
+Oracle Cloud Always Free and low-cost VPS options remain fallback targets, but
+the active deployment path is Fly.io because the user could register billing
+there and the architecture stayed file-based.
 
 ## Goals
 
@@ -54,8 +54,8 @@ The system has four main parts:
 
 Current MVP state:
 
-- The deployed index contains 3,000,000 active indexed papers up to OAI
-  datestamp `2026-04-23`.
+- The deployed index contains 3,058,361 active indexed papers up to OAI
+  datestamp `2026-05-29`.
 - The serving index is scalar-quantized int8 and searched with a NumPy
   implementation.
 - The current ANN improvement path is deployed as `ivf_int8_mmap`: use IVF
@@ -314,8 +314,8 @@ Cost guardrails:
 
 Operational observations:
 
-- The deployed status endpoint reports 3,000,000 active and indexed papers with
-  last OAI datestamp `2026-04-23`.
+- The deployed status endpoint reports 3,058,361 active and indexed papers with
+  last OAI datestamp `2026-05-29`.
 - The deployed SQLite database needs `idx_papers_status_count` on
   `(active, vector_id)` so `/api/status` avoids slow table scans on the Fly
   volume.
@@ -323,6 +323,9 @@ Operational observations:
 - A concurrent warm recommendation pair completed successfully in about 1.3 seconds.
 - These measurements are for the 1M int8 NumPy full-scan path, not FAISS or
   USearch.
+- After the 2026-05-29 daily catch-up was promoted, a warm unfiltered top-10
+  request returned in 0.787s and the same request filtered to `cs.CL + cs.LG`
+  returned in 2.322s. Both excluded the input paper.
 
 ### Fallback: Free VM Or Low-Cost VPS
 
@@ -402,12 +405,14 @@ Promotion rule:
 
 These should be decided during future implementation planning:
 
-- Exact ANN vector library and configuration: FAISS, USearch, or HNSW-based
-  local index. USearch f16 is fast in a 50k local slice but increases artifact
-  size materially; USearch i8 is smaller but currently loses too much recall.
+- Whether a third-party ANN library should eventually replace the deployed
+  custom `ivf_int8_mmap` path. USearch f16 is fast in a 50k local slice but
+  increases artifact size materially. USearch i8 is smaller but currently loses too much recall.
 - Exact compression configuration beyond the current full-dimension int8 scalar quantization.
 - Exact recall thresholds for promotion.
-- Whether a full-current corpus can fit within the current Fly volume and memory budget.
+- Whether the next corpus growth step can still fit within the current Fly
+  volume and memory budget. The 3,058,361-paper artifact fits, but the mounted
+  4GB volume had only about 177MiB free after extraction.
 
 ## Success Criteria
 

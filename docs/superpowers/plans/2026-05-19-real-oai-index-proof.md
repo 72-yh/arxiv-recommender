@@ -287,3 +287,31 @@ papers, deleted 0 papers, advanced the local cursor to `2026-05-29`, and reached
 lookup rows 5,279,691. Compression report `daily-full-20260529` measured
 recall@10 0.9910 across 200 sampled queries. A local FastAPI smoke test returned
 HTTP 200 with 10 filtered recommendation results for `0704.0004`.
+
+### Task 16: One-Time Current Production Proof
+
+**Status:** Completed.
+
+**Goal:** Promote the reviewed 3,058,361-paper artifact to the existing Fly
+volume, verify the real service end to end, collect portfolio evidence, and
+stop compute after verification.
+
+- [x] Pack the current DB and `ivf_int8_mmap` directory into a local archive.
+- [x] Split the archive into resumable 64MB chunks.
+- [x] Resume an interrupted upload from the first incomplete chunk.
+- [x] Verify remote chunk count, total bytes, and SHA-256 before extraction.
+- [x] Stream-extract while deleting consumed chunks to stay within the 4GB
+  volume.
+- [x] Restart the existing Fly Machine and run production smoke tests.
+- [x] Verify unfiltered and `cs.CL + cs.LG` filtered top-10 recommendations.
+- [x] Capture desktop and mobile UI screenshots.
+- [x] Stop the Fly Machine after collecting evidence.
+
+**Production proof result:** The 2,554,821,139-byte archive was uploaded as 39
+chunks. The remote bytes and SHA-256 matched the local archive before
+extraction. Production smoke returned `indexed_papers=3058361`,
+`index_kind=ivf_int8_mmap`, and `last_oai_datestamp=2026-05-29`. A warm
+unfiltered top-10 request returned in 0.787s and the same request filtered to
+`cs.CL + cs.LG` returned in 2.322s. Both excluded the input paper. After
+extracting the 3,775,515,858-byte reviewed artifact, the mounted volume reported
+about 177MiB free. The existing Machine was stopped after verification.

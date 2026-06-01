@@ -1,5 +1,11 @@
 # paper-recommender
 
+## Portfolio Case Study
+
+The verified one-time Fly.io production proof, screenshots, architecture
+decisions, measured latency, and shutdown checklist are recorded in
+`docs/portfolio/case-study.md`.
+
 ## Large Local Index Builds
 
 Use separate output files for large proofs so smaller smoke-test data is not
@@ -189,9 +195,9 @@ PAPER_RECOMMENDER_INDEX_KIND=ivf_int8_mmap
 
 For a low-cost server, copy or attach the DB plus the selected vector artifact to
 the same paths, then run the same image. Do not bake the DB or vector index into
-the image; the current deployed 3M `ivf_int8_mmap` artifact keeps the base
-`int8_mmap` vectors and adds clustered int8 mmap files for faster reads on the
-small Fly volume.
+the image; the current deployed 3,058,361-paper `ivf_int8_mmap` artifact keeps
+the base `int8_mmap` vectors and adds clustered int8 mmap files for faster reads
+on the small Fly volume.
 
 Daily local update after a full current backfill:
 
@@ -216,6 +222,5 @@ OAI datestamp. It runs OAI sync, rebuilds the `int8_mmap` serving artifact only
 when vectors changed, rebuilds the local `ivf_int8_mmap` cluster files when
 needed, and then runs artifact preflight against the reviewed 4GB budget. It
 does not upload artifacts to Fly or deploy code automatically; review the
-preflight result before any production upload. The deployed 3M artifact
-currently stops at OAI datestamp `2026-04-23`, so a daily sync resumes from that
-cursor.
+preflight result before any production upload. The verified deployment currently
+stops at OAI datestamp `2026-05-29`, matching the latest reviewed local artifact.

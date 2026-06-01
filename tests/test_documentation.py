@@ -5,6 +5,7 @@ DESIGN_DOC = Path("docs/superpowers/specs/2026-05-18-paper-recommender-design.md
 REAL_OAI_PLAN = Path("docs/superpowers/plans/2026-05-19-real-oai-index-proof.md")
 FLY_RUNBOOK = Path("docs/deployment/fly-low-cost.md")
 CURRENT_STATE = Path("docs/operations/current-state.md")
+PORTFOLIO_CASE_STUDY = Path("docs/portfolio/case-study.md")
 
 
 def test_design_doc_reflects_current_mvp_decisions() -> None:
@@ -28,7 +29,7 @@ def test_design_doc_reflects_current_mvp_decisions() -> None:
     assert "Use `--target-vector-count` during catch-up backfills" in design
     assert "paper_categories" in design
     assert "4GB volume" in design
-    assert "3,000,000 indexed papers" in design
+    assert "3,058,361 indexed papers" in design
     assert "idx_papers_status_count" in design
     assert "clustered int8 mmap" in design
     assert "0.572s" in design
@@ -65,6 +66,10 @@ def test_real_oai_plan_tracks_current_followup_tasks() -> None:
     assert "daily-full-20260529" in plan
     assert "3702979208" in plan
     assert "3775515858" in plan
+    assert "Task 16: One-Time Current Production Proof" in plan
+    assert "2,554,821,139-byte archive" in plan
+    assert "0.787s" in plan
+    assert "2.322s" in plan
     assert "0.572s" in plan
     assert "1.880s" in plan
     assert "1,000,050" in plan
@@ -105,6 +110,10 @@ def test_fly_runbook_documents_current_operational_lessons() -> None:
     assert "0.572s" in runbook
     assert "1.880s" in runbook
     assert "first recommendation requests can load the index" in runbook
+    assert "delete each consumed chunk immediately" in runbook
+    assert "2,554,821,139-byte archive" in runbook
+    assert "0.787s" in runbook
+    assert "2.322s" in runbook
 
 
 def test_current_state_doc_records_faiss_and_latency_status() -> None:
@@ -157,7 +166,27 @@ def test_current_state_doc_records_faiss_and_latency_status() -> None:
     assert "daily-full-20260529" in current_state
     assert "0.9910" in current_state
     assert "Local API smoke after the full daily update" in current_state
-    assert "newer" in current_state
-    assert "than production" in current_state
+    assert "Production now matches this reviewed local artifact" in current_state
+    assert "Production daily-catch-up smoke" in current_state
+    assert "2,554,821,139-byte archive" in current_state
+    assert "0.787s" in current_state
+    assert "2.322s" in current_state
     assert "Cold start" in current_state
     assert "Warm recommendation" in current_state
+
+
+def test_portfolio_case_study_records_verified_production_proof() -> None:
+    case_study = PORTFOLIO_CASE_STUDY.read_text(encoding="utf-8")
+
+    assert "3,058,361" in case_study
+    assert "2026-05-29" in case_study
+    assert "ivf_int8_mmap" in case_study
+    assert "2,554,821,139" in case_study
+    assert "0.787s" in case_study
+    assert "2.322s" in case_study
+    assert "screenshots/01-home-desktop.png" in case_study
+    assert "screenshots/02-filtered-results-desktop.png" in case_study
+    assert "screenshots/03-status-json.png" in case_study
+    assert "screenshots/04-filtered-results-mobile.png" in case_study
+    assert "fly machine stop 2872010f093248 --app paper-recommender-72yh" in case_study
+    assert "Destroy the app only after explicit approval" in case_study

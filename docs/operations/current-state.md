@@ -1,6 +1,6 @@
 # Current Operational State
 
-Last updated: 2026-05-29
+Last updated: 2026-06-01
 
 ## Deployment
 
@@ -16,28 +16,29 @@ No managed database, Redis, object store, GPU, extra Machine, extra region, or d
 
 ## Data
 
-- Current deployment artifact: 3,000,000 indexed papers after real OAI catch-up
-  from `2016-01-27` to `2026-04-23`
+- Current deployment artifact: 3,058,361 indexed papers up to OAI datestamp
+  `2026-05-29`
 - Current local artifact after daily update: 3,058,361 indexed papers up to OAI
-  datestamp `2026-05-29`. This has not been uploaded to Fly yet.
-- SQLite database: `paper_recommender_1m.db`, about 1.3GB on the Fly volume after
-  the 3M catch-up, `paper_categories` lookup growth, and status count index
-- Vector index: `vectors_1m_int8_mmap/`, about 2.38GB after adding clustered
-  IVF mmap arrays for 3M serving
+  datestamp `2026-05-29`. Production now matches this reviewed local artifact.
+- SQLite database: `paper_recommender_1m.db`, 1,346,383,872 bytes on the Fly
+  volume after the daily catch-up, `paper_categories` lookup growth, and status
+  count index
+- Vector index: `vectors_1m_int8_mmap/`, 2,429,131,986 bytes after adding
+  clustered IVF mmap arrays for current serving
 - Category lookup: `paper_categories`, a derived SQLite table for active indexed paper categories
-- Status endpoint after deployment: 3,000,000 active papers and 3,000,000 indexed papers
-- Last OAI datestamp in deployment: `2026-04-23`
+- Status endpoint after deployment: 3,058,361 active papers and 3,058,361 indexed papers
+- Last OAI datestamp in deployment: `2026-05-29`
 
 ## 3M Budget Path
 
 The full-corpus target remains the same low-cost architecture: one small Fly Machine, local SQLite, local int8 mmap vectors, no managed database, and no managed vector service.
 
 The completed 3M artifact set required moving the Fly volume from 2GB to 4GB.
-The latest local preflight measured the 3M clustered IVF artifact set at
-3,702,979,208 bytes including SQLite, base int8 mmap arrays, and clustered int8
-mmap arrays. This remains within the reviewed 4GB volume, but leaves much less
-headroom than the earlier exact-scan 2,469,075,200-byte artifact. Keep the next
-growth step under explicit volume review.
+The 2026-06-01 production upload promoted the 3,058,361-paper clustered IVF
+artifact set measured by local preflight at 3,775,515,858 bytes including
+SQLite, base int8 mmap arrays, and clustered int8 mmap arrays. After extraction,
+`df -h /app/data` reported about 177MiB free on the mounted 4GB volume. Keep any
+future growth step under explicit volume review.
 
 Keeping `min_machines_running = 0` remains the main compute cost guardrail. If the 1GB `shared-cpu-1x` Machine were left running for a full month in the current region, the listed monthly compute price is still below the user budget, but the operational target is lower than always-on usage because expected traffic is about 100 users and the app can auto-stop.
 
@@ -183,14 +184,27 @@ Use it to grow from 1M in measured chunks while preserving OAI datestamp order.
   `/api/status` with 3,058,361 indexed papers, `last_oai_datestamp=2026-05-29`,
   and `index_kind=ivf_int8_mmap`; `/api/recommend` for `0704.0004` filtered to
   `cs.CL + cs.LG` returned HTTP 200 with 10 results.
+- Production daily-catch-up upload: the reviewed 3,058,361-paper artifact was
+  packed into a 2,554,821,139-byte archive, split into 39 resumable chunks, and
+  uploaded to the existing Fly volume. Remote byte count and SHA-256 matched
+  the local archive before extraction.
+- Production daily-catch-up smoke: `scripts/smoke_deployment.py
+  --timeout-seconds 180` returned `indexed_papers=3058361`,
+  `index_kind=ivf_int8_mmap`, `last_oai_datestamp=2026-05-29`, and 3 returned
+  results for `0704.0004`.
+- Production daily-catch-up timing on `shared-cpu-1x`, 1GB RAM: an unfiltered
+  top-10 recommendation for `0704.0004` returned in 0.787s; the same request
+  filtered to `cs.CL + cs.LG` returned in 2.322s. Both responses returned 10
+  results and excluded the input paper.
 
 The cold-start number includes Machine auto-start and first index load. Warm recommendation is the more relevant number for repeated use after the process has loaded the index.
 
 ## Known Limits
 
-- The deployed app covers 3M papers up to OAI datestamp `2026-04-23` and now
-  uses clustered `ivf_int8_mmap` in production. The local artifact is newer
-  than production after the 2026-05-29 daily update.
+- The deployed app covers 3,058,361 papers up to OAI datestamp `2026-05-29` and
+  uses clustered `ivf_int8_mmap` in production.
+- The mounted 4GB Fly volume had about 177MiB free after the latest extraction.
+  Review volume size before any further corpus growth.
 - The web UI always requests 10 recommendations and does not expose a Top K control.
 - The web UI exposes a searchable multi-select category filter. Production `/api/categories` returned 168 categories in 2.032s on first call after the deployment, and multi-category recommendation filtering returned HTTP 200.
 - First request after an idle stop can be slow.
@@ -203,7 +217,8 @@ The cold-start number includes Machine auto-start and first index load. Warm rec
 
 ## Next Step
 
-Review whether to upload the 3,058,361-paper local artifact to Fly. It still
-fits the reviewed 4GB volume, but only with limited headroom, so use the
-explicit chunked or in-volume update procedure and check billing before and
-after any Fly session.
+The one-time production proof is deployed and verified. The Fly Machine was
+stopped after collecting smoke-test and UI screenshot evidence. Before
+resuming public access, review the 4GB volume headroom. If the proof no longer
+needs to remain recoverable, destroy the Fly app only after explicit approval
+and confirm in the dashboard that no volume or managed service remains.
