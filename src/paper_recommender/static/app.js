@@ -52,11 +52,11 @@ function formatCount(value) {
 function formatIndexStatus(status) {
   const papers = formatCount(status.indexed_papers);
   const datestamp = status.last_oai_datestamp || "unknown";
-  return `Updated through ${formatDate(datestamp)} | ${papers} papers indexed`;
+  return `Updated through ${formatDate(datestamp)} · ${papers} papers indexed`;
 }
 
 function formatCategory(category) {
-  return `${category.category} | ${category.title} (${formatCount(category.count)})`;
+  return `${category.category} · ${category.title} (${formatCount(category.count)})`;
 }
 
 function formatDate(value) {

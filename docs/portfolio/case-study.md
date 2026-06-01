@@ -49,6 +49,12 @@ datestamp `2026-05-29`, and `/api/categories` returned 176 named categories,
 including historical archive aliases. The screenshots below were refreshed
 from the production URL, and the Machine was stopped again after verification.
 
+A follow-up code-only deployment updated the same Machine from version 11 to
+12 after a stale-browser report. Root HTML and `/static/*` responses now return
+`Cache-Control: no-cache, must-revalidate`, and HTML references versioned CSS
+and JavaScript URLs. This keeps later code-only UI deployments visible without
+requiring users to force-refresh cached assets.
+
 ## Product Screenshots
 
 ### Search Form

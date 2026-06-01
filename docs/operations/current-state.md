@@ -202,6 +202,14 @@ Use it to grow from 1M in measured chunks while preserving OAI datestamp order.
   indexed papers through OAI datestamp `2026-05-29`, `/api/categories`
   returned 176 named categories including historical archive aliases, and the
   Machine was stopped again after verification.
+- Production static UI cache fix: after confirming that the deployed UI code
+  was current but static responses had no explicit cache policy, a code-only
+  deploy updated the existing Machine `2872010f093248` from version 11 to 12.
+  Root HTML and `/static/*` responses now return `Cache-Control: no-cache,
+  must-revalidate`, HTML references use `?v=20260601-cache1`, and browser
+  screenshots confirmed the burgundy theme, friendly status text, middle-dot
+  separators, and named categories. No Machine or volume was added. The
+  Machine was stopped again after verification.
 
 The cold-start number includes Machine auto-start and first index load. Warm recommendation is the more relevant number for repeated use after the process has loaded the index.
 

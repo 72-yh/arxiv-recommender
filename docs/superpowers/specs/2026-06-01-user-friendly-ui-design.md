@@ -45,7 +45,7 @@ Replace the technical summary:
 with:
 
 ```text
-Updated through May 29, 2026 | 3,058,361 papers indexed
+Updated through May 29, 2026 · 3,058,361 papers indexed
 ```
 
 The existing `/api/status` endpoint retains operational fields such as
@@ -57,8 +57,8 @@ The category picker displays the category code, official category title, and
 paper count:
 
 ```text
-cs.CL | Computation and Language (123,456)
-cs.LG | Machine Learning (234,567)
+cs.CL · Computation and Language (123,456)
+cs.LG · Machine Learning (234,567)
 ```
 
 Search matches either the code or the title. Selected chips remain compact and
@@ -93,6 +93,10 @@ No new persistent storage, outbound metadata request path, or background worker
 is required. The existing `preview_cache` table is a legacy unused schema
 artifact. It can remain empty because removing an empty table from deployed
 SQLite databases does not improve the user-facing result.
+
+The root HTML and `/static/*` responses use `Cache-Control: no-cache,
+must-revalidate`. The HTML references versioned CSS and JavaScript URLs so a
+browser session does not keep stale UI assets after a code-only deployment.
 
 ## Testing
 

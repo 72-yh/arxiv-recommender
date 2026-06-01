@@ -57,10 +57,9 @@ def test_static_ui_fetches_index_status() -> None:
     assert "formatIndexStatus" in javascript
     assert "Updated through" in javascript
     assert "papers indexed" in javascript
-    assert " | " in javascript
+    assert " · " in javascript
     assert "OAI through" not in javascript
     assert "status.index_kind" not in javascript
-    assert javascript.isascii()
 
 
 def test_static_ui_fetches_and_renders_category_options() -> None:
@@ -80,6 +79,13 @@ def test_static_ui_uses_arxiv_compatible_theme() -> None:
     assert "--arxiv-burgundy: #b31b1b" in stylesheet
     assert "--warm-wash: #f7f3f0" in stylesheet
     assert "--link-blue: #005e9d" in stylesheet
+
+
+def test_static_ui_versions_static_assets() -> None:
+    html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+
+    assert 'href="/static/styles.css?v=20260601-cache1"' in html
+    assert 'src="/static/app.js?v=20260601-cache1"' in html
 
 
 def test_static_ui_uses_arxiv_links_without_preview_requests() -> None:
@@ -145,10 +151,15 @@ def test_root_serves_static_ui_without_shadowing_api_routes(tmp_path) -> None:
     )
 
     root_response = client.get("/")
+    static_response = client.get("/static/app.js")
     health_response = client.get("/health")
 
     assert root_response.status_code == 200
     assert "text/html" in root_response.headers["content-type"]
     assert "Paper Recommender" in root_response.text
+    assert root_response.headers["cache-control"] == "no-cache, must-revalidate"
+    assert static_response.status_code == 200
+    assert static_response.headers["cache-control"] == "no-cache, must-revalidate"
     assert health_response.status_code == 200
     assert health_response.json() == {"status": "ok"}
+    assert "cache-control" not in health_response.headers

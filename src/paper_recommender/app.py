@@ -4,7 +4,7 @@ import os
 import threading
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -57,6 +57,13 @@ def create_app(
     cached_categories: list[CategoryOption] | None = None
     index_lock = threading.Lock()
     categories_lock = threading.Lock()
+
+    @app.middleware("http")
+    async def add_static_cache_control(request: Request, call_next):
+        response = await call_next(request)
+        if request.url.path == "/" or request.url.path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-cache, must-revalidate"
+        return response
 
     def get_index():
         nonlocal cached_index

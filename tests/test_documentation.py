@@ -204,11 +204,16 @@ def test_portfolio_case_study_records_verified_production_proof() -> None:
 
 def test_current_state_doc_records_verified_ui_refresh() -> None:
     current_state = CURRENT_STATE.read_text(encoding="utf-8")
+    normalized_current_state = " ".join(current_state.split())
 
     assert "Production direct-link UI refresh" in current_state
     assert "updated the existing Machine `2872010f093248` from version 10 to 11" in current_state
     assert "returned 176 named categories" in current_state
     assert "Machine was stopped again after verification" in current_state
+    assert "Production static UI cache fix" in current_state
+    assert "updated the existing Machine `2872010f093248` from version 11 to 12" in current_state
+    assert "`Cache-Control: no-cache, must-revalidate`" in normalized_current_state
+    assert "`?v=20260601-cache1`" in current_state
 
 
 def test_user_friendly_ui_design_documents_direct_arxiv_links() -> None:
