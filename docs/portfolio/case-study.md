@@ -39,6 +39,16 @@ or persist abstract previews. This keeps the low-cost runtime independent from
 additional arXiv metadata requests while still giving users a direct path to
 the official paper page, abstract, and PDF.
 
+## Verified UI Refresh
+
+On 2026-06-01, a code-only local Docker deployment updated the existing Machine
+`2872010f093248` to version 11 with `fly deploy --ha=false --local-only`. It did
+not create an extra Machine, volume, region, managed service, or remote builder.
+The production smoke test still returned 3,058,361 indexed papers through OAI
+datestamp `2026-05-29`, and `/api/categories` returned 176 named categories,
+including historical archive aliases. The screenshots below were refreshed
+from the production URL, and the Machine was stopped again after verification.
+
 ## Product Screenshots
 
 ### Search Form

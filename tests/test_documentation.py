@@ -179,6 +179,7 @@ def test_current_state_doc_records_faiss_and_latency_status() -> None:
 
 def test_portfolio_case_study_records_verified_production_proof() -> None:
     case_study = PORTFOLIO_CASE_STUDY.read_text(encoding="utf-8")
+    normalized_case_study = " ".join(case_study.split())
 
     assert "3,058,361" in case_study
     assert "2026-05-29" in case_study
@@ -195,6 +196,19 @@ def test_portfolio_case_study_records_verified_production_proof() -> None:
     assert "Open on arXiv" in case_study
     assert "does not fetch" in case_study
     assert "or persist abstract previews" in case_study
+    assert "Verified UI Refresh" in case_study
+    assert "updated the existing Machine `2872010f093248` to version 11" in normalized_case_study
+    assert "returned 176 named categories" in case_study
+    assert "stopped again after verification" in case_study
+
+
+def test_current_state_doc_records_verified_ui_refresh() -> None:
+    current_state = CURRENT_STATE.read_text(encoding="utf-8")
+
+    assert "Production direct-link UI refresh" in current_state
+    assert "updated the existing Machine `2872010f093248` from version 10 to 11" in current_state
+    assert "returned 176 named categories" in current_state
+    assert "Machine was stopped again after verification" in current_state
 
 
 def test_user_friendly_ui_design_documents_direct_arxiv_links() -> None:

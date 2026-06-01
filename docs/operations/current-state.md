@@ -196,6 +196,12 @@ Use it to grow from 1M in measured chunks while preserving OAI datestamp order.
   top-10 recommendation for `0704.0004` returned in 0.787s; the same request
   filtered to `cs.CL + cs.LG` returned in 2.322s. Both responses returned 10
   results and excluded the input paper.
+- Production direct-link UI refresh: `fly deploy --ha=false --local-only`
+  updated the existing Machine `2872010f093248` from version 10 to 11 without
+  creating an extra Machine or volume. The smoke test still returned 3,058,361
+  indexed papers through OAI datestamp `2026-05-29`, `/api/categories`
+  returned 176 named categories including historical archive aliases, and the
+  Machine was stopped again after verification.
 
 The cold-start number includes Machine auto-start and first index load. Warm recommendation is the more relevant number for repeated use after the process has loaded the index.
 
@@ -206,7 +212,9 @@ The cold-start number includes Machine auto-start and first index load. Warm rec
 - The mounted 4GB Fly volume had about 177MiB free after the latest extraction.
   Review volume size before any further corpus growth.
 - The web UI always requests 10 recommendations and does not expose a Top K control.
-- The web UI exposes a searchable multi-select category filter. Production `/api/categories` returned 168 categories in 2.032s on first call after the deployment, and multi-category recommendation filtering returned HTTP 200.
+- The web UI exposes a searchable multi-select category filter. Production
+  `/api/categories` returned 176 named categories after the direct-link UI
+  refresh, and multi-category recommendation filtering returned HTTP 200.
 - First request after an idle stop can be slow.
 - USearch f16 is fast on a small local slice, but its artifact size projects to roughly 916MB per 1M vectors and about 2.75GB for 3M vectors before SQLite and the existing int8 mmap index. That likely breaks the current 4GB full-corpus storage target unless it replaces, rather than duplicates, another artifact and passes a stricter quality gate.
 - USearch i8 is smaller, projecting to roughly 1.6GB for 3M vectors, but the measured recall drop is too large to promote as the default path without more tuning.
