@@ -32,6 +32,13 @@ No managed database, managed vector database, Redis, object store, GPU
 runtime, extra Machine, extra region, or dedicated IPv4 is part of this
 deployment.
 
+## Recommendation Result Links
+
+Recommendation cards expose an `Open on arXiv` link. The service does not fetch
+or persist abstract previews. This keeps the low-cost runtime independent from
+additional arXiv metadata requests while still giving users a direct path to
+the official paper page, abstract, and PDF.
+
 ## Product Screenshots
 
 ### Search Form

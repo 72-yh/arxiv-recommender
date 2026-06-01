@@ -213,20 +213,16 @@ Derived lookup table for active indexed papers. It duplicates only the fields ne
 
 The table is maintained from `papers` on upsert, vector assignment, and deletion. Older databases can backfill it from the compact `papers.categories` field. This keeps the first version on SQLite while avoiding a Python scan and split over millions of category strings for every filtered request.
 
-### `preview_cache`
+### Recommendation result links
 
-Optional cache for recently viewed display metadata.
+Each recommendation card links directly to the corresponding arXiv page. Do
+not fetch or persist abstract previews. The official paper page already gives
+users a direct path to the abstract and PDF without adding an outbound metadata
+request path to the low-cost serving runtime.
 
-This table is not a full metadata store. It exists only to improve user experience for frequently viewed results.
-
-| Column | Purpose |
-| --- | --- |
-| `arxiv_id` | Paper id |
-| `title` | Cached title |
-| `snippet` | Short cached snippet |
-| `cached_at` | Cache timestamp |
-
-The full title and abstract for every paper should not be stored for display in the first version. Recommendation result cards should rely primarily on arXiv links or page previews.
+The existing `preview_cache` schema is a legacy unused artifact. It can remain
+empty because removing an empty table from deployed SQLite databases does not
+improve the user-facing result.
 
 ## Recommendation API
 
@@ -265,7 +261,8 @@ Return only compact operational fields:
 - updated date
 - similarity score
 
-The UI may render arXiv page previews or external links. Local storage does not need full display metadata for every paper.
+The UI renders external arXiv links. Local storage does not need full display
+metadata for every paper.
 
 ## User Interface
 
@@ -273,7 +270,24 @@ The UI language is English.
 
 The UI does not expose a Top K control and always requests 10 recommendations. This keeps the first user experience simple and avoids very large result requests on the low-cost deployment.
 
-The UI uses a searchable multi-select category filter backed by `/api/categories`. Selected categories are sent as an array and interpreted with OR semantics, so `cs.CL + cs.LG` returns papers that match either category.
+The UI uses a searchable multi-select category filter backed by
+`/api/categories`. Each category code is paired with the official arXiv subject
+name, and search matches either value. Selected categories are sent as an array
+and interpreted with OR semantics, so `cs.CL + cs.LG` returns papers that match
+either category.
+
+The page uses an arXiv-compatible burgundy, warm neutral, and link-blue palette
+without using the arXiv logo or presenting the independent service as an
+official arXiv product. Its index status is user-facing, for example:
+
+```text
+Updated through May 29, 2026 | 3,058,361 papers indexed
+```
+
+Each recommendation card includes an `Open on arXiv` link. A footer thanks
+arXiv for its open access interoperability, states that the project is not
+affiliated with or endorsed by arXiv, and explains that this limited-resource
+portfolio deployment may occasionally update late.
 
 Main labels:
 

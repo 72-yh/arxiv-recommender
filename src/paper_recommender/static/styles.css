@@ -1,8 +1,14 @@
 :root {
   color-scheme: light;
   font-family: Arial, Helvetica, sans-serif;
-  background: #f6f8fb;
-  color: #1f2937;
+  background: #f7f3f0;
+  color: #252525;
+  --arxiv-burgundy: #b31b1b;
+  --warm-wash: #f7f3f0;
+  --paper: #ffffff;
+  --line: #d8d1cc;
+  --muted: #635f5b;
+  --link-blue: #005e9d;
 }
 
 * {
@@ -11,6 +17,37 @@
 
 body {
   margin: 0;
+  background: var(--warm-wash);
+}
+
+.site-header {
+  border-top: 8px solid var(--arxiv-burgundy);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.header-inner,
+.site-footer {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.site-kicker {
+  margin-bottom: 4px;
+  color: var(--arxiv-burgundy);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin-bottom: 6px;
+  color: #202020;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 2rem;
+  font-weight: 500;
 }
 
 .layout {
@@ -19,13 +56,13 @@ body {
   gap: 24px;
   max-width: 1100px;
   margin: 0 auto;
-  padding: 32px 20px;
+  padding: 24px 20px;
 }
 
 .form-panel,
 .results-panel {
-  background: #ffffff;
-  border: 1px solid #d8dee9;
+  background: var(--paper);
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 20px;
 }
@@ -67,21 +104,21 @@ input[type="checkbox"] {
 
 button {
   border: 0;
-  background: #1f6feb;
+  background: var(--arxiv-burgundy);
   color: #ffffff;
   cursor: pointer;
   font-weight: 700;
 }
 
 button:disabled {
-  background: #8aa7d6;
+  background: #bda7a7;
   cursor: wait;
 }
 
 button:focus,
 input:focus,
 a:focus {
-  outline: 3px solid #8ab4f8;
+  outline: 3px solid #8eb9d6;
   outline-offset: 2px;
 }
 
@@ -95,7 +132,7 @@ a:focus {
 .index-status,
 .meta,
 .score {
-  color: #5b677a;
+  color: var(--muted);
 }
 
 .category-picker {
@@ -115,7 +152,7 @@ a:focus {
   min-height: 30px;
   padding: 4px 8px;
   border: 1px solid #b7c0cf;
-  background: #eef4ff;
+  background: #f5ebeb;
   color: #1f2937;
   cursor: pointer;
   font-size: 0.9rem;
@@ -144,7 +181,7 @@ a:focus {
 }
 
 .category-option:hover {
-  background: #f1f5fb;
+  background: #f7efef;
 }
 
 .index-status {
@@ -159,7 +196,7 @@ a:focus {
 }
 
 .result {
-  border: 1px solid #d8dee9;
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 14px;
 }
@@ -171,8 +208,18 @@ a:focus {
 }
 
 .arxiv-link {
-  color: #1f6feb;
+  color: var(--link-blue);
   font-weight: 700;
+}
+
+.site-footer {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.site-footer p {
+  margin-bottom: 4px;
 }
 
 @media (max-width: 760px) {

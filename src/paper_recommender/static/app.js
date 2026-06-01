@@ -51,13 +51,25 @@ function formatCount(value) {
 
 function formatIndexStatus(status) {
   const papers = formatCount(status.indexed_papers);
-  const kind = status.index_kind || "unknown";
   const datestamp = status.last_oai_datestamp || "unknown";
-  return `${papers} papers | ${kind} | OAI through ${datestamp}`;
+  return `Updated through ${formatDate(datestamp)} | ${papers} papers indexed`;
 }
 
 function formatCategory(category) {
-  return `${category.category} (${formatCount(category.count)})`;
+  return `${category.category} | ${category.title} (${formatCount(category.count)})`;
+}
+
+function formatDate(value) {
+  const date = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+  return new Intl.DateTimeFormat("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(date);
 }
 
 function visibleCategories() {
@@ -65,7 +77,12 @@ function visibleCategories() {
   if (!query) {
     return availableCategories;
   }
-  return availableCategories.filter((category) => category.category.toLowerCase().includes(query));
+  return availableCategories.filter((category) => {
+    return (
+      category.category.toLowerCase().includes(query) ||
+      category.title.toLowerCase().includes(query)
+    );
+  });
 }
 
 function renderSelectedCategories() {

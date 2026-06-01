@@ -221,9 +221,9 @@ def test_categories_endpoint_returns_active_indexed_categories(tmp_path) -> None
 
     assert response.status_code == 200
     assert response.json() == [
-        {"category": "cs.AI", "count": 1},
-        {"category": "cs.CL", "count": 1},
-        {"category": "cs.LG", "count": 1},
+        {"category": "cs.AI", "title": "Artificial Intelligence", "count": 1},
+        {"category": "cs.CL", "title": "Computation and Language", "count": 1},
+        {"category": "cs.LG", "title": "Machine Learning", "count": 1},
     ]
 
 

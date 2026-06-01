@@ -7,10 +7,15 @@
     <link rel="stylesheet" href="/static/styles.css" />
   </head>
   <body>
-    <main class="layout">
-      <section class="form-panel" aria-labelledby="page-title">
+    <header class="site-header">
+      <div class="header-inner">
+        <p class="site-kicker">Metadata similarity search</p>
         <h1 id="page-title">Paper Recommender</h1>
         <p id="index-status" class="index-status">Index status unavailable</p>
+      </div>
+    </header>
+    <main class="layout">
+      <section class="form-panel" aria-labelledby="page-title">
         <form id="recommend-form">
           <label for="url">arXiv URL</label>
           <input
@@ -74,6 +79,14 @@
         <a class="arxiv-link" target="_blank" rel="noreferrer">Open on arXiv</a>
       </li>
     </template>
+
+    <footer class="site-footer">
+      <p>Thank you to arXiv for use of its open access interoperability.</p>
+      <p>This independent portfolio project is not affiliated with or endorsed by arXiv.</p>
+      <p>
+        It is operated with limited resources, so index updates may occasionally be delayed.
+      </p>
+    </footer>
 
     <script src="/static/app.js"></script>
   </body>

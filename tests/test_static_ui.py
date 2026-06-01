@@ -55,7 +55,12 @@ def test_static_ui_fetches_index_status() -> None:
 
     assert 'fetch("/api/status")' in javascript
     assert "formatIndexStatus" in javascript
-    assert "OAI through" in javascript
+    assert "Updated through" in javascript
+    assert "papers indexed" in javascript
+    assert " | " in javascript
+    assert "OAI through" not in javascript
+    assert "status.index_kind" not in javascript
+    assert javascript.isascii()
 
 
 def test_static_ui_fetches_and_renders_category_options() -> None:
@@ -65,6 +70,34 @@ def test_static_ui_fetches_and_renders_category_options() -> None:
     assert "loadCategories" in javascript
     assert "renderCategoryOptions" in javascript
     assert "selectedCategories" in javascript
+    assert "category.title" in javascript
+    assert "category.title.toLowerCase().includes(query)" in javascript
+
+
+def test_static_ui_uses_arxiv_compatible_theme() -> None:
+    stylesheet = (STATIC_DIR / "styles.css").read_text(encoding="utf-8")
+
+    assert "--arxiv-burgundy: #b31b1b" in stylesheet
+    assert "--warm-wash: #f7f3f0" in stylesheet
+    assert "--link-blue: #005e9d" in stylesheet
+
+
+def test_static_ui_uses_arxiv_links_without_preview_requests() -> None:
+    html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    javascript = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+
+    assert "Open on arXiv" in html
+    assert "Show abstract" not in html
+    assert "/api/previews" not in javascript
+    assert "loadPreview" not in javascript
+
+
+def test_static_ui_displays_arxiv_attribution_and_resource_notice() -> None:
+    html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+
+    assert "Thank you to arXiv for use of its open access interoperability." in html
+    assert "This independent portfolio project is not affiliated with or endorsed by arXiv." in html
+    assert "It is operated with limited resources" in html
 
 
 def test_static_ui_normalizes_non_success_error_details() -> None:

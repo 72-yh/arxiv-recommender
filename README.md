@@ -6,6 +6,12 @@ The verified one-time Fly.io production proof, screenshots, architecture
 decisions, measured latency, and shutdown checklist are recorded in
 `docs/portfolio/case-study.md`.
 
+## Recommendation Result Links
+
+Each recommendation card provides an `Open on arXiv` link. The service does not
+fetch or persist abstract previews. Users open the corresponding arXiv page when
+they want to read a paper summary or continue to the PDF.
+
 ## Large Local Index Builds
 
 Use separate output files for large proofs so smaller smoke-test data is not

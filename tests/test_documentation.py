@@ -6,6 +6,7 @@ REAL_OAI_PLAN = Path("docs/superpowers/plans/2026-05-19-real-oai-index-proof.md"
 FLY_RUNBOOK = Path("docs/deployment/fly-low-cost.md")
 CURRENT_STATE = Path("docs/operations/current-state.md")
 PORTFOLIO_CASE_STUDY = Path("docs/portfolio/case-study.md")
+USER_FRIENDLY_UI_DESIGN = Path("docs/superpowers/specs/2026-06-01-user-friendly-ui-design.md")
 
 
 def test_design_doc_reflects_current_mvp_decisions() -> None:
@@ -34,6 +35,7 @@ def test_design_doc_reflects_current_mvp_decisions() -> None:
     assert "clustered int8 mmap" in design
     assert "0.572s" in design
     assert "1.880s" in design
+    assert "links directly to the corresponding arXiv page" in design
 
 
 def test_real_oai_plan_tracks_current_followup_tasks() -> None:
@@ -190,3 +192,25 @@ def test_portfolio_case_study_records_verified_production_proof() -> None:
     assert "screenshots/04-filtered-results-mobile.png" in case_study
     assert "fly machine stop 2872010f093248 --app paper-recommender-72yh" in case_study
     assert "Destroy the app only after explicit approval" in case_study
+    assert "Open on arXiv" in case_study
+    assert "does not fetch" in case_study
+    assert "or persist abstract previews" in case_study
+
+
+def test_user_friendly_ui_design_documents_direct_arxiv_links() -> None:
+    design = USER_FRIENDLY_UI_DESIGN.read_text(encoding="utf-8")
+    normalized_design = " ".join(design.lower().split())
+
+    assert "Open on arXiv" in design
+    assert "Do not fetch or persist abstract previews" in design
+    assert "not affiliated with or endorsed by arXiv" in design
+    assert "historical archive aliases still present in oai records" in normalized_design
+
+
+def test_readme_documents_direct_arxiv_links() -> None:
+    readme = Path("README.md").read_text(encoding="utf-8")
+
+    assert "Recommendation Result Links" in readme
+    assert "Open on arXiv" in readme
+    assert "does not" in readme
+    assert "fetch or persist abstract previews" in readme

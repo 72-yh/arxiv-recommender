@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from paper_recommender.arxiv_id import InvalidArxivUrl, parse_arxiv_id
+from paper_recommender.category_taxonomy import category_title
 from paper_recommender.compressed_vector_store import (
     Int8VectorIndex,
     IvfInt8VectorIndex,
@@ -39,6 +40,7 @@ class IndexStatus(BaseModel):
 
 class CategoryOption(BaseModel):
     category: str
+    title: str
     count: int
 
 
@@ -97,7 +99,11 @@ def create_app(
                     conn = connect_db(db_path)
                     try:
                         cached_categories = [
-                            CategoryOption(category=category, count=count)
+                            CategoryOption(
+                                category=category,
+                                title=category_title(category),
+                                count=count,
+                            )
                             for category, count in list_active_category_counts(conn)
                         ]
                     finally:
