@@ -38,7 +38,7 @@ Remove the duplicate bottom attribution section after moving the notice.
 
 Start from the actual motivation:
 
-- graduate-level reading requires finding related papers;
+- reading a new research topic requires finding related papers;
 - papers not yet registered in journals often need to be discovered through
   arXiv;
 - keyword search alone makes related-paper discovery difficult;
@@ -47,6 +47,19 @@ Start from the actual motivation:
 At the end of the overview, introduce cost reduction as a secondary project
 constraint. Keep this brief. Storage and search optimization details belong in
 later sections.
+
+After the service summary, distinguish the user's design role from Codex's
+implementation role:
+
+- the user defined the problem and proposed metadata embedding, vector-based
+  recommendation, dimensionality-reduction experiments, and quantization as a
+  low-cost direction;
+- the user used the development agent
+  `[Codex](https://openai.com/index/introducing-the-codex-app/)` to implement
+  and verify the backend API, frontend UI, metadata ingestion and storage
+  pipeline, vector-search path, and Fly.io deployment configuration.
+
+Do not mention an estimated daily-user count in the overview.
 
 ### Recommendation System Design
 
@@ -68,8 +81,9 @@ changes.
 
 ### Embedding Model Selection
 
-Explain why `BAAI/bge-small-en-v1.5` was selected and distinguish the local GPU
-build path from CPU-only Fly serving.
+Explain why `BAAI/bge-small-en-v1.5` was selected, add a parenthesized
+`[Hugging Face](https://huggingface.co/BAAI/bge-small-en-v1.5)` link beside the
+model name, and distinguish the local GPU build path from CPU-only Fly serving.
 
 ### Problems At 3M-Paper Scale
 

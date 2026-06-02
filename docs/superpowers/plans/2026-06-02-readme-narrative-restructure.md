@@ -85,11 +85,31 @@ Use this order:
 실행 및 재현
 ```
 
-In `프로젝트 개요`, start from graduate-level paper discovery and introduce
-cost reduction only as a secondary constraint at the end.
+In `프로젝트 개요`, start from related-paper discovery and introduce cost
+reduction only as a secondary constraint at the end. Do not mention an
+estimated daily-user count. Add separate paragraphs for:
+
+```markdown
+이 프로젝트의 문제 정의와 핵심 기술 방향은 직접 설계했습니다. 언어 모델로
+논문 메타데이터를 벡터화해 유사 논문을 추천하는 아이디어를 세우고, 제한된
+비용 안에서 운영하기 위해 차원 축소와 양자화를 비교하는 실험 방향을
+제시했습니다.
+
+구현 과정에서는 개발 에이전트인
+[Codex](https://openai.com/index/introducing-the-codex-app/)를 활용했습니다.
+Codex와 협업해 백엔드 API, 메타데이터 수집·저장 파이프라인, 벡터 검색 경로,
+프론트엔드 UI, Fly.io 배포·운영 구성을 구현하고 검증했습니다.
+```
 
 In `추천 시스템 설계`, state explicitly that a language model turns
 `title + abstract + categories` into vectors.
+
+In `임베딩 모델 선택`, add:
+
+```markdown
+`BAAI/bge-small-en-v1.5`
+([Hugging Face](https://huggingface.co/BAAI/bge-small-en-v1.5))
+```
 
 In `배포 구조와 검증 결과`, label corpus coverage as:
 
