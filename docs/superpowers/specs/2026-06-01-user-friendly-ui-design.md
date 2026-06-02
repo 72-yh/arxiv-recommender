@@ -53,12 +53,15 @@ The existing `/api/status` endpoint retains operational fields such as
 
 ### Category Names
 
-The category picker displays the category code, official category title, and
-paper count:
+The always-visible category picker displays each option on two lines so long
+official titles remain readable. The first line contains the checkbox, code,
+and paper count. The indented second line contains the official category title:
 
 ```text
-cs.CL · Computation and Language (123,456)
-cs.LG · Machine Learning (234,567)
+[ ] cs.CL (123,456)
+    Computation and Language
+[ ] cs.LG (234,567)
+    Machine Learning
 ```
 
 Search matches either the code or the title. Selected chips remain compact and
@@ -70,9 +73,17 @@ usable if the corpus contains a new value.
 
 ### Recommendation Cards
 
-Each result keeps its compact metadata and an `Open on arXiv` link. The service
-does not fetch or persist abstract previews. Users open the official paper page
-when they want to read the abstract or continue to the PDF.
+Each result keeps its compact metadata, labels the similarity score, and shows
+the friendly category title before its code:
+
+```text
+2604.06336                         Similarity 0.909
+Machine Learning (cs.LG) · 2026-04-07
+Open on arXiv
+```
+
+The service does not fetch or persist abstract previews. Users open the
+official paper page when they want to read the abstract or continue to the PDF.
 
 ### Attribution And Resource Notice
 

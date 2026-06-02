@@ -200,6 +200,11 @@ def test_portfolio_case_study_records_verified_production_proof() -> None:
     assert "updated the existing Machine `2872010f093248` to version 11" in normalized_case_study
     assert "returned 176 named categories" in case_study
     assert "stopped again after verification" in case_study
+    assert "Verified Readability Polish" in case_study
+    assert "updated the existing Machine `2872010f093248` to version 14" in normalized_case_study
+    assert "`?v=20260602-readability2`" in case_study
+    assert "two-line category options" in case_study
+    assert "`Similarity` labels" in case_study
 
 
 def test_current_state_doc_records_verified_ui_refresh() -> None:
@@ -214,6 +219,11 @@ def test_current_state_doc_records_verified_ui_refresh() -> None:
     assert "updated the existing Machine `2872010f093248` from version 11 to 12" in current_state
     assert "`Cache-Control: no-cache, must-revalidate`" in normalized_current_state
     assert "`?v=20260601-cache1`" in current_state
+    assert "Production readability polish" in current_state
+    assert "updated the existing Machine `2872010f093248` from version 12 to 14" in normalized_current_state
+    assert "`?v=20260602-readability2`" in current_state
+    assert "two-line category options" in current_state
+    assert "`Similarity` labels" in current_state
 
 
 def test_user_friendly_ui_design_documents_direct_arxiv_links() -> None:
@@ -221,6 +231,10 @@ def test_user_friendly_ui_design_documents_direct_arxiv_links() -> None:
     normalized_design = " ".join(design.lower().split())
 
     assert "Open on arXiv" in design
+    assert "[ ] cs.CL (123,456)" in design
+    assert "  Computation and Language" in design
+    assert "Machine Learning (cs.LG) · 2026-04-07" in design
+    assert "Similarity 0.909" in design
     assert "Do not fetch or persist abstract previews" in design
     assert "not affiliated with or endorsed by arXiv" in design
     assert "historical archive aliases still present in oai records" in normalized_design

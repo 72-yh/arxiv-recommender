@@ -55,6 +55,17 @@ A follow-up code-only deployment updated the same Machine from version 11 to
 and JavaScript URLs. This keeps later code-only UI deployments visible without
 requiring users to force-refresh cached assets.
 
+## Verified Readability Polish
+
+On 2026-06-02, two code-only deployments updated the existing Machine
+`2872010f093248` to version 14. Browser screenshot review caught compressed
+category rows in the first attempt, and the final CSS keeps each scrollable row
+at its content height. The HTML now references `?v=20260602-readability2`.
+Category filters use readable two-line category options, while recommendation
+cards show friendly category titles and `Similarity` labels. The screenshots
+below were refreshed from production, no Fly resource was added, and the
+Machine was stopped again after verification.
+
 ## Product Screenshots
 
 ### Search Form

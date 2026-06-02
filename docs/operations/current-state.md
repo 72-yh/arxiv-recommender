@@ -210,6 +210,15 @@ Use it to grow from 1M in measured chunks while preserving OAI datestamp order.
   screenshots confirmed the burgundy theme, friendly status text, middle-dot
   separators, and named categories. No Machine or volume was added. The
   Machine was stopped again after verification.
+- Production readability polish: two code-only deploys updated the existing
+  Machine `2872010f093248` from version 12 to 14. Screenshot review caught and
+  corrected compressed category rows in the first attempt. HTML references
+  now use `?v=20260602-readability2`; the final page displays scrollable
+  two-line category options and recommendation cards with friendly category
+  titles plus `Similarity` labels. The smoke test still returned 3,058,361
+  indexed papers through OAI datestamp `2026-05-29`. No Machine or volume was
+  added, refreshed desktop and mobile screenshots were captured, and the
+  Machine was stopped again after verification.
 
 The cold-start number includes Machine auto-start and first index load. Warm recommendation is the more relevant number for repeated use after the process has loaded the index.
 

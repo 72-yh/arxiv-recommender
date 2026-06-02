@@ -73,6 +73,29 @@ def test_static_ui_fetches_and_renders_category_options() -> None:
     assert "category.title.toLowerCase().includes(query)" in javascript
 
 
+def test_static_ui_renders_readable_two_line_category_options() -> None:
+    javascript = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    stylesheet = (STATIC_DIR / "styles.css").read_text(encoding="utf-8")
+
+    assert 'text.className = "category-option-text"' in javascript
+    assert 'code.className = "category-option-code"' in javascript
+    assert "code.textContent = formatCategoryCode(category)" in javascript
+    assert 'title.className = "category-option-title"' in javascript
+    assert "title.textContent = category.title" in javascript
+    assert ".category-option-text" in stylesheet
+    assert ".category-option-title" in stylesheet
+    assert "grid-auto-rows: max-content" in stylesheet
+
+
+def test_static_ui_renders_named_result_metadata_and_similarity_label() -> None:
+    javascript = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+
+    assert "categoryTitles" in javascript
+    assert "categoryTitles.set(category.category, category.title)" in javascript
+    assert "`Similarity ${score.toFixed(3)}`" in javascript
+    assert "formatResultCategory(result.primary_category)" in javascript
+
+
 def test_static_ui_uses_arxiv_compatible_theme() -> None:
     stylesheet = (STATIC_DIR / "styles.css").read_text(encoding="utf-8")
 
@@ -84,8 +107,8 @@ def test_static_ui_uses_arxiv_compatible_theme() -> None:
 def test_static_ui_versions_static_assets() -> None:
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
 
-    assert 'href="/static/styles.css?v=20260601-cache1"' in html
-    assert 'src="/static/app.js?v=20260601-cache1"' in html
+    assert 'href="/static/styles.css?v=20260602-readability2"' in html
+    assert 'src="/static/app.js?v=20260602-readability2"' in html
 
 
 def test_static_ui_uses_arxiv_links_without_preview_requests() -> None:

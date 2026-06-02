@@ -8,6 +8,7 @@ const categorySearch = document.querySelector("#category-search");
 const categoryOptions = document.querySelector("#category-options");
 const selectedCategoriesNode = document.querySelector("#selected-categories");
 const selectedCategories = new Set();
+const categoryTitles = new Map();
 let availableCategories = [];
 
 function setStatus(message) {
@@ -55,8 +56,13 @@ function formatIndexStatus(status) {
   return `Updated through ${formatDate(datestamp)} · ${papers} papers indexed`;
 }
 
-function formatCategory(category) {
-  return `${category.category} · ${category.title} (${formatCount(category.count)})`;
+function formatCategoryCode(category) {
+  return `${category.category} (${formatCount(category.count)})`;
+}
+
+function formatResultCategory(category) {
+  const title = categoryTitles.get(category);
+  return title ? `${title} (${category})` : category;
 }
 
 function formatDate(value) {
@@ -120,10 +126,19 @@ function renderCategoryOptions() {
       renderSelectedCategories();
     });
 
-    const label = document.createElement("span");
-    label.textContent = formatCategory(category);
+    const text = document.createElement("span");
+    text.className = "category-option-text";
 
-    option.append(checkbox, label);
+    const code = document.createElement("span");
+    code.className = "category-option-code";
+    code.textContent = formatCategoryCode(category);
+
+    const title = document.createElement("span");
+    title.className = "category-option-title";
+    title.textContent = category.title;
+
+    text.append(code, title);
+    option.append(checkbox, text);
     categoryOptions.appendChild(option);
   }
 }
@@ -136,6 +151,10 @@ async function loadCategories() {
       return;
     }
     availableCategories = body;
+    categoryTitles.clear();
+    for (const category of availableCategories) {
+      categoryTitles.set(category.category, category.title);
+    }
     renderCategoryOptions();
   } catch {
     availableCategories = [];
@@ -170,8 +189,11 @@ function renderResults(results) {
     const score = Number(result.similarity_score);
 
     item.querySelector(".paper-id").textContent = result.arxiv_id;
-    item.querySelector(".score").textContent = Number.isFinite(score) ? score.toFixed(3) : "";
-    item.querySelector(".meta").textContent = `${result.primary_category} | ${publishedDate}`;
+    item.querySelector(".score").textContent = Number.isFinite(score)
+      ? `Similarity ${score.toFixed(3)}`
+      : "";
+    item.querySelector(".meta").textContent =
+      `${formatResultCategory(result.primary_category)} · ${publishedDate}`;
     item.querySelector(".arxiv-link").href = result.url;
     resultsNode.appendChild(item);
   }
