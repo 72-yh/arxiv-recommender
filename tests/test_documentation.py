@@ -283,6 +283,23 @@ def test_readme_uses_problem_solving_narrative_and_dated_snapshot() -> None:
     assert "tests/" in readme
 
 
+def test_readme_documents_user_design_role_and_codex_implementation_role() -> None:
+    readme = Path("README.md").read_text(encoding="utf-8")
+    normalized_readme = " ".join(readme.split())
+
+    assert "대학원" not in readme
+    assert "100명" not in readme
+    assert "이 프로젝트의 문제 정의와 핵심 기술 방향은 직접 설계했습니다." in normalized_readme
+    assert "차원 축소와 양자화를 비교하는 실험 방향을 제시했습니다." in normalized_readme
+    assert "[Codex](https://openai.com/index/introducing-the-codex-app/)" in readme
+    assert "백엔드 API, 메타데이터 수집·저장 파이프라인, 벡터 검색 경로," in normalized_readme
+    assert "프론트엔드 UI, Fly.io 배포·운영 구성을 구현하고 검증했습니다." in normalized_readme
+    assert (
+        "`BAAI/bge-small-en-v1.5`\n"
+        "([Hugging Face](https://huggingface.co/BAAI/bge-small-en-v1.5))"
+    ) in readme
+
+
 def test_docs_record_current_5gb_volume_and_manual_promotion_boundary() -> None:
     runbook = FLY_RUNBOOK.read_text(encoding="utf-8")
     current_state = CURRENT_STATE.read_text(encoding="utf-8")
