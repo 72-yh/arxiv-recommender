@@ -16,17 +16,17 @@ step.
 
 | Item | Verified value |
 | --- | --- |
-| Verification date | 2026-06-01 |
+| Verification date | 2026-06-02 |
 | Fly app | `paper-recommender-72yh` |
 | Region | `sjc` |
 | Runtime | One `shared-cpu-1x` Machine, 1GB RAM |
-| Storage | One 4GB Fly volume |
+| Storage | One 5GB Fly volume |
 | Indexed papers | 3,058,361 |
 | OAI cursor | `2026-05-29` |
 | Serving index | `ivf_int8_mmap` |
 | Vector index bytes | 2,429,131,986 |
 | DB plus index bytes | 3,775,515,858 |
-| Free volume space after extraction | About 177MiB |
+| Historical free space after extraction on 4GB volume | About 177MiB |
 
 No managed database, managed vector database, Redis, object store, GPU
 runtime, extra Machine, extra region, or dedicated IPv4 is part of this
@@ -105,7 +105,8 @@ flowchart LR
 The expensive pipeline runs locally. The low-cost Fly Machine only serves
 reviewed SQLite and mmap files. Daily updates stay manual at the production
 boundary: local sync may rebuild artifacts, but it never uploads to Fly
-automatically.
+automatically. This is a deliberate portfolio-scale trade-off rather than a
+production-scale incremental promotion design.
 
 ## Storage And Search Decisions
 
@@ -142,8 +143,8 @@ query_arxiv_id=0704.0004
 
 ## Resumable Deployment Procedure
 
-The current artifact is close to the reviewed 4GB volume limit. A full upload
-therefore uses a resumable archive:
+The verified promotion happened while the volume was still 4GB, so the
+full-corpus upload used a resumable archive:
 
 1. Pack the SQLite DB and mmap directory locally.
 2. Split the archive into 64MB chunks.
@@ -162,7 +163,7 @@ chunks. Remote SHA-256 matched the local archive before extraction:
 
 ## Cost Guardrails
 
-- Keep exactly one small Machine and one 4GB volume.
+- Keep exactly one small Machine and one 5GB volume.
 - Keep `min_machines_running = 0` and auto-stop enabled.
 - Run initial and incremental embedding work locally.
 - Do not create new Fly resources without reviewing cost first.
@@ -191,8 +192,12 @@ fly machine stop 2872010f093248 --app paper-recommender-72yh
 
 ## Known Limit
 
-The 4GB volume has little headroom after the current promotion. The next corpus
-growth step requires a storage review before upload. For a portfolio-only
-one-time proof, the recommended final action is to destroy the Fly app after
-preserving this documentation and confirming that recoverability is no longer
-needed.
+On 2026-06-02, the existing Fly volume was extended in place from 4GB to 5GB.
+No Machine or volume was added. Fly volumes cannot be shrunk after extension.
+The local OAI sync and embedding path are incremental, but production promotion
+still uses manual reviewed artifact replacement.
+
+A production-scale extension would use a base index plus delta segments,
+tombstones, and periodic compaction. That would upload changed vectors and
+deletion markers during daily promotion and merge them into the base index only
+when a threshold is reached.

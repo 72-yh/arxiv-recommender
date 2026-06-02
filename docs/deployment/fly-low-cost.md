@@ -9,7 +9,7 @@ volume, and no managed services.
 - Use exactly one `shared-cpu-1x` Machine with 1GB RAM.
 - Keep `min_machines_running = 0` and `auto_stop_machines = "stop"` so the
   Machine can stop when idle.
-- Use one 4GB volume named `paper_recommender_data`.
+- Use one 5GB volume named `paper_recommender_data`.
 - Do not run `fly ips allocate-v4`; the shared IPv4 and Anycast IPv6 addresses
   are enough for this MVP.
 - Do not enable metrics-based autoscaling.
@@ -20,9 +20,11 @@ volume, and no managed services.
   `--local-only` to avoid builder resources.
 - Check Fly Dashboard > Billing before and after every deploy session.
 
-As of 2026-05-25, Fly's public pricing makes this a low-dollar deployment, but
-it is not a hard billing cap. Treat the Fly dashboard's current-month usage as
-the source of truth.
+As of 2026-06-02, Fly's public pricing lists persistent volumes at
+`$0.15/GB/month`, prorated hourly. The current 5GB volume therefore has a
+`$0.75/month` list price before account-specific credits. This is not a hard
+billing cap. Treat the Fly dashboard's current-month usage as the source of
+truth.
 
 ## Local Inputs
 
@@ -46,10 +48,12 @@ evaluation shows that it fits the reviewed volume budget and preserves recall.
 The first local 50k USearch f16 candidate was fast but projected to about
 2.75GB for 3M vectors by itself, before SQLite and the existing int8 mmap files.
 
-The deployed clustered 3M artifact is about 3.70GB including SQLite, base int8
-mmap arrays, and clustered IVF arrays, so the current reviewed size is 4GB with
-limited headroom. A larger backfill requires an explicit volume-size review
-before upload.
+The deployed clustered 3M artifact is about 3.78GB including SQLite, base int8
+mmap arrays, and clustered IVF arrays. On 2026-06-02, the existing
+`paper_recommender_data` volume was extended in place from 4GB to 5GB. No new
+Machine or volume was created. Fly volumes can be extended but cannot be shrunk,
+so a larger backfill still requires an explicit volume-size review before
+upload.
 
 Before any larger upload, run:
 
@@ -60,7 +64,7 @@ Before any larger upload, run:
   --index-kind ivf_int8_mmap `
   --min-indexed-papers 3000000 `
   --target-indexed-papers 3000000 `
-  --max-volume-gb 4
+  --max-volume-gb 5
 ```
 
 This checks DB/index consistency, verifies the indexed category lookup table,
@@ -85,7 +89,7 @@ cluster files only when needed, and runs artifact preflight:
   --fetch-retries 10 `
   --min-indexed-papers 3000000 `
   --target-indexed-papers 3000000 `
-  --max-volume-gb 4
+  --max-volume-gb 5
 ```
 
 Use `--target-vector-count` only for controlled catch-up backfills. After a
@@ -109,6 +113,11 @@ The first unrestricted local daily update after the 3M deployment processed
 indexed papers and 3,775,515,858 total artifact bytes. This still fits the 4GB
 volume, but with limited headroom. Review the volume budget before uploading
 larger future daily updates.
+
+The local daily sync is incremental, but production promotion remains a manual
+reviewed artifact replacement. If this portfolio service needs frequent
+production updates, the next serving design should use a base index plus delta segments, tombstones, and periodic compaction
+so each promotion uploads only changed vectors and deletion markers.
 
 The daily wrapper runs the following IVF build automatically when vectors
 changed. Run it manually only when rebuilding IVF outside the daily flow:
@@ -150,7 +159,7 @@ availability.
 
 ```powershell
 fly apps create paper-recommender-72yh
-fly volumes create paper_recommender_data --app paper-recommender-72yh --region sjc --size 4
+fly volumes create paper_recommender_data --app paper-recommender-72yh --region sjc --size 5
 fly deploy --app paper-recommender-72yh --ha=false --local-only
 ```
 
@@ -221,9 +230,10 @@ find . -maxdepth 1 -type f -name 'part_*' | wc -l
 cat part_* | sha256sum
 ```
 
-6. On the 4GB volume, do not keep every uploaded chunk while also extracting
-   the full artifact. After the checksum passes, stream chunks into `tar` and
-   delete each consumed chunk immediately:
+6. During the verified 4GB promotion, there was not enough room to keep every
+   uploaded chunk while also extracting the full artifact. Keep the same
+   conservative procedure on the current 5GB volume: after the checksum passes,
+   stream chunks into `tar` and delete each consumed chunk immediately:
 
 ```sh
 cd /app/data/upload_chunks

@@ -69,6 +69,7 @@ def test_real_oai_plan_tracks_current_followup_tasks() -> None:
     assert "3702979208" in plan
     assert "3775515858" in plan
     assert "Task 16: One-Time Current Production Proof" in plan
+    assert "Task 17: 5GB Volume Headroom Extension" in plan
     assert "2,554,821,139-byte archive" in plan
     assert "0.787s" in plan
     assert "2.322s" in plan
@@ -87,7 +88,7 @@ def test_fly_runbook_documents_current_operational_lessons() -> None:
     assert "--local-only" in runbook
     assert "Do not use a remote builder" in runbook
     assert "--target-indexed-papers 3000000" in runbook
-    assert "--max-volume-gb 4" in runbook
+    assert "--max-volume-gb 5" in runbook
     assert "USearch and other ANN indexes are local evaluation candidates only" in runbook
     assert "Daily Local Sync" in runbook
     assert "scripts\\run_daily_update.py" in runbook
@@ -243,7 +244,36 @@ def test_user_friendly_ui_design_documents_direct_arxiv_links() -> None:
 def test_readme_documents_direct_arxiv_links() -> None:
     readme = Path("README.md").read_text(encoding="utf-8")
 
-    assert "Recommendation Result Links" in readme
+    assert "추천 결과 링크" in readme
     assert "Open on arXiv" in readme
-    assert "does not" in readme
-    assert "fetch or persist abstract previews" in readme
+    assert "abstract preview" in readme
+
+
+def test_readme_is_an_accessible_korean_tech_column() -> None:
+    readme = Path("README.md").read_text(encoding="utf-8")
+
+    assert "300만 편" in readme
+    assert "OAI-PMH" in readme
+    assert "PCA" in readme
+    assert "int8 quantization" in readme
+    assert "mmap" in readme
+    assert "IVF" in readme
+    assert "Autoencoder" in readme
+    assert "delta segment" in readme
+    assert "tombstone" in readme
+    assert "compaction" in readme
+    assert "Open on arXiv" in readme
+
+
+def test_docs_record_current_5gb_volume_and_manual_promotion_boundary() -> None:
+    runbook = FLY_RUNBOOK.read_text(encoding="utf-8")
+    current_state = CURRENT_STATE.read_text(encoding="utf-8")
+    case_study = PORTFOLIO_CASE_STUDY.read_text(encoding="utf-8")
+
+    assert "--max-volume-gb 5" in runbook
+    assert "extended in place from 4GB to 5GB" in runbook
+    assert "cannot be shrunk" in runbook
+    assert "base index plus delta segments, tombstones, and periodic compaction" in runbook
+    assert "Volume: `paper_recommender_data`, 5GB" in current_state
+    assert "manual reviewed artifact replacement" in current_state
+    assert "One 5GB Fly volume" in case_study

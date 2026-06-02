@@ -1,153 +1,300 @@
-# paper-recommender
+# Paper Recommender
 
-## Portfolio Case Study
+## 300만 편의 논문을 작은 서버에서 검색하기
 
-The verified one-time Fly.io production proof, screenshots, architecture
-decisions, measured latency, and shutdown checklist are recorded in
-`docs/portfolio/case-study.md`.
+[Paper Recommender](https://paper-recommender-72yh.fly.dev/)는 arXiv 논문 URL을
+입력하면 내용이 비슷한 논문 10편을 추천하는 웹 서비스입니다. 논문 작성일과
+카테고리를 선택 조건으로 사용할 수 있으며, 추천 결과에서는 공식 arXiv 페이지로
+바로 이동할 수 있습니다.
 
-## Recommendation Result Links
+이 프로젝트의 출발점은 단순했습니다.
 
-Each recommendation card provides an `Open on arXiv` link. The service does not
-fetch or persist abstract previews. Users open the corresponding arXiv page when
-they want to read a paper summary or continue to the PDF.
+> 약 300만 편의 논문을 추천하려면 반드시 비싼 벡터 데이터베이스와 상시 실행
+> 서버가 필요할까?
 
-## Large Local Index Builds
+결론부터 말하면, 예상 사용자가 하루 100명 안팎인 포트폴리오 서비스라면 그렇지
+않았습니다. 대규모 초기 작업은 로컬 GPU에서 수행하고, 운영 서버에는 압축된
+검색 파일과 작은 API만 배치했습니다. 현재 서비스는 Fly.io의 1GB RAM CPU
+Machine 하나와 5GB volume 하나로 동작합니다.
 
-Use separate output files for large proofs so smaller smoke-test data is not
-overwritten.
+이 README는 결과만 나열하지 않습니다. 저장 공간과 검색 속도를 줄이는 과정에서
+무엇을 실험했고, 무엇을 포기했으며, 왜 현재 구조를 선택했는지 설명합니다.
 
-Recommended runtime split:
+## 한눈에 보는 결과
 
-- Use the local NVIDIA GPU machine for large initial backfills and any large
-  re-embedding jobs.
-- Use a low-cost CPU server for the recommendation API. Serving uses the stored
-  index and does not need a GPU.
-- Run daily incremental OAI updates on CPU first. If a backlog grows or a large
-  re-embedding is needed, run the same build command on the local GPU machine.
+| 항목 | 현재 상태 |
+| --- | --- |
+| 검색 대상 | 3,058,361편 |
+| 반영된 마지막 OAI datestamp | `2026-05-29` |
+| 사용자 입력 | arXiv URL, 선택적 카테고리·날짜 필터 |
+| 사용자 출력 | 유사 논문 10편, 유사도, 공식 arXiv 링크 |
+| 임베딩 입력 | 최신 `title + abstract + categories` |
+| 벡터 정책 | 활성 논문마다 최신 벡터 1개만 유지 |
+| 운영 검색 인덱스 | `ivf_int8_mmap` |
+| 운영 서버 | Fly.io `shared-cpu-1x`, 1GB RAM, 5GB volume |
+| 운영 서버의 GPU | 없음 |
 
-Before GPU builds, install a CUDA-enabled PyTorch wheel in the virtual
-environment and verify `torch.cuda.is_available()` returns `True`. The project
-exposes `--device auto|cpu|cuda`; use `--device cuda` for large local builds and
-`--device cpu` for CPU-only update jobs.
+검증된 운영 환경에서 `0704.0004` 논문을 기준으로 측정한 결과입니다.
 
-Initial 1M build:
+| 요청 | 결과 수 | 응답 시간 |
+| --- | ---: | ---: |
+| 필터 없는 추천 | 10 | 0.787초 |
+| `cs.CL + cs.LG` 카테고리 필터 추천 | 10 | 2.322초 |
+
+첫 요청은 정지된 Machine을 깨우고 인덱스를 처음 읽어야 하므로 더 오래 걸릴 수
+있습니다. 이후 요청이 포트폴리오 서비스의 일반적인 체감 속도에 가깝습니다.
+
+## 사용자가 논문 URL을 입력하면 무슨 일이 일어나는가
+
+```mermaid
+flowchart LR
+    A["arXiv URL 입력"] --> B["arxiv_id 추출"]
+    B --> C["입력 논문의 저장된 벡터 조회"]
+    C --> D["가까운 IVF cluster 선택"]
+    D --> E["int8 벡터 유사도 계산"]
+    F["SQLite 카테고리·날짜 필터"] --> E
+    E --> G["입력 논문 제외"]
+    G --> H["상위 10편 반환"]
+```
+
+여기서 **벡터(vector)** 는 논문의 의미를 숫자 좌표로 표현한 것입니다.
+**임베딩(embedding)** 은 텍스트를 이 좌표로 바꾸는 과정입니다. 의미가 비슷한
+논문은 숫자 공간에서도 가까운 위치에 놓이므로 거리 계산으로 추천할 수 있습니다.
+
+서비스는 URL에서 `arxiv_id`를 추출하고, 이미 만들어 둔 입력 논문의 벡터를
+조회합니다. 존재하지 않는 논문이거나 벡터가 없는 논문이면 명확한 오류를
+반환합니다. 추천 결과에서는 입력 논문 자신을 제외합니다.
+
+## PDF 대신 메타데이터를 임베딩한 이유
+
+논문 PDF 전체를 저장하거나 매번 읽지 않습니다. 논문마다 다음 텍스트만
+임베딩합니다.
+
+```text
+title + abstract + categories
+```
+
+PDF 전문은 수집·저장·파싱 비용이 큽니다. 반면 제목, 초록, 카테고리는 논문의
+주제를 판단하는 데 필요한 핵심 신호를 비교적 작게 제공합니다. 이 프로젝트의
+목표는 논문 문장 검색이나 질의응답이 아니라 **비슷한 논문 추천**이므로,
+메타데이터 임베딩이 비용 대비 적절했습니다.
+
+각 논문은 최신 벡터 하나만 유지합니다. 과거 벡터를 보관하지 않으며, 삭제된
+논문은 추천 결과에서 제외합니다. 추천 카드의 `Open on arXiv` 링크를 누르면
+공식 논문 페이지에서 초록과 PDF를 읽을 수 있습니다.
+
+## 추천 결과 링크
+
+추천 결과에는 `Open on arXiv` 링크가 있습니다. 운영 서버는 별도의
+`abstract preview`를 가져오거나 캐시하지 않습니다. 사용자가 논문을 더 읽고
+싶을 때 공식 arXiv 페이지로 이동하게 하여 저장 공간과 외부 요청을 줄였습니다.
+
+## OAI-PMH와 datestamp: 전체 재수집을 피하는 방법
+
+arXiv 메타데이터는 **OAI-PMH**(Open Archives Initiative Protocol for Metadata
+Harvesting) 인터페이스로 수집합니다. 쉽게 말하면, 논문 저장소가 메타데이터
+목록과 변경 시점을 제공하는 표준 방식입니다.
+
+증분 갱신 기준은 논문 작성일이나 출판일이 아닙니다. arXiv OAI-PMH가 제공하는
+`oai_datestamp`를 사용합니다. 이것은 저장소 입장에서 record가 바뀐 시각입니다.
+
+```mermaid
+flowchart LR
+    A["마지막 성공 oai_datestamp"] --> B["이후 record만 요청"]
+    B --> C{"record 종류"}
+    C -->|"신규"| D["새 벡터 생성"]
+    C -->|"수정"| E{"title·abstract·categories 변경?"}
+    E -->|"예"| D
+    E -->|"아니오"| F["datestamp만 갱신"]
+    C -->|"삭제"| G["추천 대상에서 제거"]
+```
+
+수정 record가 도착해도 `title`, `abstract`, `categories`가 그대로라면
+재임베딩하지 않습니다. 이 정책 덕분에 전체 300만 편을 매일 다시 처리하지
+않습니다. 최초 전체 구축과 큰 catch-up 작업은 중간 저장 지점에서 재개할 수
+있습니다.
+
+## 임베딩 모델과 로컬 GPU
+
+임베딩 모델은 `BAAI/bge-small-en-v1.5`를 사용합니다. 문장 의미를 비교하는
+용도로 널리 쓰이는 sentence-transformers 계열 모델이며, 작은 크기와 검색 품질
+사이의 균형을 고려했습니다.
+
+초기 전체 임베딩과 큰 갱신 작업은 로컬 NVIDIA GPU에서 실행합니다. Fly.io 운영
+Machine에는 GPU가 없습니다. 운영 서버는 이미 계산된 벡터를 읽고 유사도만
+계산하므로 저비용 CPU 서버로 충분합니다.
+
+이 분리는 비용 구조를 단순하게 만듭니다.
+
+```text
+비싼 일회성 계산: 로컬 GPU
+저렴한 반복 검색: Fly.io CPU Machine
+```
+
+## 저장 공간 실험: PCA를 거쳐 int8 quantization으로
+
+300만 개 벡터를 그대로 저장하면 작은 서버에서 부담이 큽니다. 이 프로젝트에서는
+정확도를 무작정 희생하지 않기 위해 압축 방법을 실제 recall로 비교했습니다.
+
+**recall@10**은 원본 검색 결과 상위 10개 가운데 압축 인덱스가 얼마나 많이
+재현했는지 나타냅니다. 1.0에 가까울수록 원본 검색 결과를 잘 보존합니다.
+
+### 1. PCA 차원 축소
+
+**PCA**(Principal Component Analysis)는 많은 숫자 축 가운데 데이터 변화를
+잘 설명하는 축을 골라 차원을 줄이는 방법입니다. 384차원 벡터를 더 짧게 만들면
+용량은 줄어듭니다.
+
+10,000개 벡터로 측정한 일부 결과입니다.
+
+| 방식 | recall@10 | 원본 대비 크기 |
+| --- | ---: | ---: |
+| PCA 64차원 + int8 | 0.6176 | 4.40% |
+| PCA 128차원 + int8 | 0.7161 | 8.64% |
+| PCA 192차원 + int8 | 0.7598 | 12.89% |
+| PCA 256차원 + int8 | 0.7800 | 17.12% |
+
+용량은 매력적이었지만 추천 품질 저하가 컸습니다. OPQ처럼 회전 변환을 추가하는
+방안도 후보였지만, 이 서비스에서는 차원을 줄이지 않고 양자화만 적용하는
+단순한 방법이 훨씬 좋은 품질을 보였습니다.
+
+### 2. full-dimension int8 quantization
+
+**int8 quantization**은 32-bit 부동소수점으로 저장하던 벡터 값을 8-bit 정수로
+줄여 저장하는 방식입니다. 차원 수는 유지하되 각 숫자가 차지하는 공간을 줄입니다.
+
+| 평가 규모 | 방식 | recall@10 | 원본 대비 크기 |
+| --- | --- | ---: | ---: |
+| 10,000개 | full-dimension int8 | 0.9929 | 22.86% |
+| 1,000,000개 | full-dimension int8 | 0.9913 | 22.03% |
+| 3,058,361개 daily artifact | full-dimension int8 | 0.9910 | 25.65% |
+
+PCA보다 조금 더 큰 파일을 사용하지만 원본 검색 결과를 훨씬 잘 보존했습니다.
+그래서 운영 인덱스의 기본 표현은 full-dimension int8로 결정했습니다.
+
+### 3. Autoencoder를 사용하지 않은 이유
+
+**Autoencoder**는 신경망을 학습시켜 벡터를 더 작은 표현으로 압축하고 다시
+복원하는 방법입니다. 데이터에 맞춘 압축을 학습할 수 있다는 장점이 있습니다.
+
+하지만 이 프로젝트에서는 도입하지 않았습니다. 별도의 모델 학습, 하이퍼파라미터
+탐색, recall 평가, 모델 파일 배포, 향후 재학습 정책까지 관리해야 합니다.
+포트폴리오 규모와 유지보수 예산에서는 검증된 int8 방식보다 복잡성을 늘릴 이유가
+충분하지 않았습니다.
+
+## 검색 속도 실험: mmap과 IVF
+
+저장 공간을 줄인 뒤에는 검색 속도가 문제였습니다. 300만 개 벡터를 매번 모두
+확인하면 가장 작은 Fly.io CPU Machine에서 약 60~70초가 걸렸습니다.
+
+### mmap: 큰 파일을 한 번에 풀지 않기
+
+**mmap**(memory-mapped file)은 큰 파일을 프로그램 시작 시 전부 메모리에 복사하지
+않고, 운영체제가 필요한 부분을 메모리처럼 읽게 하는 방식입니다.
+
+1M 인덱스의 로컬 측정에서 압축 `.npz` 파일은 로드에 3.079초가 걸렸고,
+`mmap` 형식은 0.002초가 걸렸습니다. 작은 RAM 서버의 시작 비용을 줄이기 위해
+`int8_mmap` 형식을 도입했습니다.
+
+### IVF: 가까운 묶음부터 찾기
+
+**IVF**(Inverted File Index)는 벡터를 여러 cluster로 나누고, 검색할 때 가까운
+cluster만 먼저 조사하는 방법입니다. 도서관의 모든 책을 한 권씩 확인하지 않고
+관련 서가부터 보는 것에 가깝습니다.
+
+이 프로젝트는 512개 cluster를 사용합니다. 운영 검색에서는 가까운 cluster를
+고른 뒤, 그 안의 int8 벡터를 cosine similarity로 다시 정렬합니다.
+
+3M 로컬 평가에서 IVF는 exact `int8_mmap` 검색 대비 recall@10 `0.9920`을
+유지했습니다. 운영 환경의 필터 없는 추천은 60~70초 수준에서 0.572초까지
+줄었습니다.
+
+### 필터 검색 병목 개선
+
+카테고리 필터가 있는 요청은 처음에 8.405초가 걸렸습니다. cluster마다 반복하던
+후보 포함 여부 검사를 한 번의 dense lookup으로 바꾸자 1.880초로 줄었습니다.
+
+이 개선은 새로운 서버나 관리형 데이터베이스를 추가하지 않았습니다. 데이터
+구조와 조회 순서를 바꾸는 것만으로 작은 서버를 유지했습니다.
+
+### FAISS와 USearch를 바로 배포하지 않은 이유
+
+FAISS와 USearch는 벡터 검색에 널리 쓰이는 ANN(Approximate Nearest Neighbor,
+근사 최근접 이웃) 라이브러리입니다. USearch도 로컬에서 평가했습니다.
+
+| 방식 | 평가 규모 | recall@10 | 비고 |
+| --- | ---: | ---: | --- |
+| USearch f16 | 50,000개 | 0.9980 | 빠르지만 3M 예상 파일 크기가 큼 |
+| USearch i8 | 50,000개 | 0.9130 | 작지만 recall 저하가 큼 |
+
+USearch f16은 빠르지만 기존 파일과 함께 5GB volume에 넣기 어렵고, USearch i8은
+품질 저하가 컸습니다. FAISS와 USearch는 미래 후보로 남겼고, 현재 운영에는
+직접 만든 `ivf_int8_mmap` 경로를 사용합니다.
+
+## 저비용 Fly.io 배포
+
+운영 구조는 의도적으로 작습니다.
+
+```mermaid
+flowchart LR
+    A["로컬 NVIDIA GPU PC"] -->|"검증된 SQLite + mmap artifact"| B["Fly.io 5GB volume"]
+    B --> C["shared-cpu-1x Machine<br/>1GB RAM"]
+    C --> D["FastAPI"]
+    D --> E["English web UI"]
+```
+
+현재 Fly.io 리소스:
+
+- `shared-cpu-1x` Machine 1개, 1GB RAM
+- `paper_recommender_data` volume 1개, 5GB
+- `min_machines_running = 0`
+- idle 상태에서 Machine 자동 정지
+- 관리형 PostgreSQL, Redis, object storage, GPU 서버 없음
+
+2026-06-01에 승격한 artifact는 DB와 인덱스를 합쳐 `3,775,515,858` bytes였습니다.
+당시 4GB volume에서 추출 후 여유 공간은 약 177MiB였습니다. 2026-06-02에 기존
+volume을 5GB로 확장했습니다. 새 Machine이나 volume은 만들지 않았습니다.
+
+## 로컬 Daily Update
+
+로컬 증분 갱신은 다음 명령으로 실행합니다.
 
 ```powershell
-.\.venv\Scripts\python.exe scripts\build_oai_index.py `
-  --target-vector-count 1000000 `
+.\.venv\Scripts\python.exe scripts\run_daily_update.py `
+  --db-path data\paper_recommender_1m.db `
+  --exact-index-path data\vectors_1m.npz `
+  --serving-index-path data\vectors_1m_int8_mmap `
   --device cuda `
+  --embedding-batch-size 512 `
+  --checkpoint-every-records 10000 `
   --request-delay-seconds 3 `
   --fetch-retries 10 `
-  --fetch-retry-delay-seconds 120 `
-  --embedding-batch-size 1024 `
-  --checkpoint-every-records 25000 `
-  --db-path data/paper_recommender_1m.db `
-  --index-path data/vectors_1m.npz `
-  --reset
+  --min-indexed-papers 3000000 `
+  --target-indexed-papers 3000000 `
+  --max-volume-gb 5
 ```
 
-Resume an interrupted 1M build:
+이 wrapper는 OAI 증분 동기화, 변경된 논문 임베딩, `int8_mmap` 재생성, IVF 재생성,
+용량 사전 검사를 순서대로 수행합니다. 벡터가 바뀌지 않았다면 큰 인덱스 파일을
+다시 만들지 않습니다.
 
-```powershell
-.\.venv\Scripts\python.exe scripts\build_oai_index.py `
-  --target-vector-count 1000000 `
-  --resume `
-  --device cuda `
-  --request-delay-seconds 3 `
-  --fetch-retries 10 `
-  --fetch-retry-delay-seconds 120 `
-  --embedding-batch-size 1024 `
-  --checkpoint-every-records 25000 `
-  --db-path data/paper_recommender_1m.db `
-  --index-path data/vectors_1m.npz
-```
+Fly.io 반영은 자동화하지 않았습니다. 로컬 검사 결과를 확인한 뒤 검토된 SQLite와
+인덱스 artifact를 수동으로 올립니다. 서비스 코드가 바뀌지 않았다면
+`fly deploy`도 필요하지 않습니다.
 
-Build a full-dimension int8 index after the exact 1M index is complete:
+## Container Deployment 재현
 
-```powershell
-.\.venv\Scripts\python.exe scripts\evaluate_compression.py `
-  --method int8 `
-  --input data/vectors_1m.npz `
-  --output data/vectors_1m_int8.npz `
-  --top-k 10 `
-  --sample-size 10000 `
-  --label bge-small-1m-int8-r10
-```
-
-Convert the compressed `.npz` int8 index to mmap-ready `.npy` files when
-optimizing cold-start load behavior on a low-memory server:
-
-```powershell
-.\.venv\Scripts\python.exe scripts\convert_int8_mmap.py `
-  --input data/vectors_1m_int8.npz `
-  --output data/vectors_1m_int8_mmap `
-  --overwrite
-```
-
-Build the IVF cluster files on top of the existing `int8_mmap` directory when
-optimizing 3M serving latency without adding a managed vector service. This
-keeps int8 quantization and writes clustered mmap arrays for contiguous cluster
-reads:
-
-```powershell
-.\.venv\Scripts\python.exe scripts\build_ivf_int8_index.py `
-  --index-path data\vectors_1m_int8_mmap `
-  --n-clusters 512 `
-  --train-sample-size 100000 `
-  --iterations 6
-```
-
-Then evaluate recall and latency against exact `int8_mmap` search:
-
-```powershell
-.\.venv\Scripts\python.exe scripts\evaluate_ivf_int8_index.py `
-  --index-path data\vectors_1m_int8_mmap `
-  --top-k 10 `
-  --sample-size 50 `
-  --nprobe 32
-```
-
-Serve the 1M int8 index locally:
-
-```powershell
-$env:PAPER_RECOMMENDER_DB_PATH='data/paper_recommender_1m.db'
-$env:PAPER_RECOMMENDER_INDEX_PATH='data/vectors_1m_int8.npz'
-$env:PAPER_RECOMMENDER_INDEX_KIND='int8'
-.\.venv\Scripts\python.exe -m uvicorn paper_recommender.app:app --host 127.0.0.1 --port 8000
-```
-
-## Container Deployment
-
-The container image packages only the API code. Keep generated artifacts outside
-the image and mount them read-only at runtime:
-
-- `data/paper_recommender_1m.db`
-- `data/vectors_1m_int8.npz`
-
-Compose project name is fixed to `paper_recommender` so generated local image,
-container, and network names do not inherit the repository directory name.
-
-Run locally with Docker Compose:
+Docker Compose로 로컬 컨테이너를 실행할 수 있습니다.
 
 ```powershell
 docker compose up --build
-```
-
-Run the full local container verification flow:
-
-```powershell
 .\.venv\Scripts\python.exe scripts\verify_container_deployment.py
 ```
 
-This runs artifact preflight, `docker compose config`, `docker compose build`,
-`docker compose up -d`, `/health` polling, and the deployment smoke test.
+Docker healthcheck는 컨테이너 내부에서 `/health`를 확인합니다. Compose project
+name은 `paper_recommender`로 고정했습니다.
 
-For the low-cost Fly.io deployment path, follow
-`docs/deployment/fly-low-cost.md` before running any Fly commands that create
-apps, volumes, Machines, IPs, or managed services.
-
-Validate the mounted artifacts before starting or shipping the container:
+배포 전에는 검토한 artifact가 서로 일치하는지 확인합니다.
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\preflight_artifacts.py `
@@ -157,76 +304,107 @@ Validate the mounted artifacts before starting or shipping the container:
   --min-indexed-papers 3000000
 ```
 
-The preflight check verifies the DB and index files, index format, row counts,
-and vector IDs.
+artifact 변환과 IVF 평가는 다음 스크립트로 재현할 수 있습니다.
 
-Smoke-test a running deployment:
+```text
+scripts\convert_int8_mmap.py
+scripts\build_ivf_int8_index.py
+scripts\evaluate_ivf_int8_index.py
+```
+
+기본 파일과 serving mode는 다음과 같습니다.
+
+```text
+data/paper_recommender_1m.db
+data/vectors_1m_int8.npz
+PAPER_RECOMMENDER_INDEX_KIND=int8_mmap
+PAPER_RECOMMENDER_INDEX_KIND=ivf_int8_mmap
+```
+
+## 운영 검증
+
+운영 서비스 smoke test:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\smoke_deployment.py `
-  --base-url http://127.0.0.1:8000 `
+  --base-url https://paper-recommender-72yh.fly.dev `
   --query-url https://arxiv.org/abs/0704.0004 `
   --expected-index-kind ivf_int8_mmap `
   --min-indexed-papers 3000000 `
   --timeout-seconds 180
 ```
 
-The smoke test checks `/health`, `/api/status`, and one recommendation request.
-
-Docker healthcheck support is built into both the image and Compose file. It
-uses Python's standard library inside the container to call `/health`, so no
-extra `curl` package is installed.
-
-The compose file mounts `./data` to `/app/data` and configures:
-
-```text
-PAPER_RECOMMENDER_DB_PATH=/app/data/paper_recommender_1m.db
-PAPER_RECOMMENDER_INDEX_PATH=/app/data/vectors_1m_int8.npz
-PAPER_RECOMMENDER_INDEX_KIND=int8
-```
-
-The app also supports the mmap int8 directory format:
-
-```text
-PAPER_RECOMMENDER_INDEX_PATH=/app/data/vectors_1m_int8_mmap
-PAPER_RECOMMENDER_INDEX_KIND=int8_mmap
-```
-
-After IVF cluster files are present in the same directory, use:
-
-```text
-PAPER_RECOMMENDER_INDEX_PATH=/app/data/vectors_1m_int8_mmap
-PAPER_RECOMMENDER_INDEX_KIND=ivf_int8_mmap
-```
-
-For a low-cost server, copy or attach the DB plus the selected vector artifact to
-the same paths, then run the same image. Do not bake the DB or vector index into
-the image; the current deployed 3,058,361-paper `ivf_int8_mmap` artifact keeps
-the base `int8_mmap` vectors and adds clustered int8 mmap files for faster reads
-on the small Fly volume.
-
-Daily local update after a full current backfill:
+로컬 전체 테스트:
 
 ```powershell
-.\.venv\Scripts\python.exe scripts\run_daily_update.py `
-  --device cuda `
-  --request-delay-seconds 3 `
-  --fetch-retries 10 `
-  --fetch-retry-delay-seconds 120 `
-  --embedding-batch-size 512 `
-  --checkpoint-every-records 10000 `
-  --db-path data/paper_recommender_1m.db `
-  --exact-index-path data/vectors_1m.npz `
-  --serving-index-path data/vectors_1m_int8_mmap `
-  --min-indexed-papers 3000000 `
-  --target-indexed-papers 3000000 `
-  --max-volume-gb 4
+.\.venv\Scripts\python.exe -m pytest -v
+.\.venv\Scripts\python.exe -m ruff check .
 ```
 
-Use this command only after the exact index has been backfilled to the current
-OAI datestamp. It runs OAI sync, rebuilds the `int8_mmap` serving artifact only
-when vectors changed, rebuilds the local `ivf_int8_mmap` cluster files when
-needed, and then runs artifact preflight against the reviewed 4GB budget. It
-does not upload artifacts to Fly or deploy code automatically; review the
-preflight result before any production upload. The verified deployment currently
-stops at OAI datestamp `2026-05-29`, matching the latest reviewed local artifact.
+## 포트폴리오 스크린샷
+
+### 검색 화면
+
+![Paper Recommender 검색 화면](docs/portfolio/screenshots/01-home-desktop.png)
+
+### 카테고리 필터를 적용한 추천 결과
+
+![Paper Recommender 추천 결과](docs/portfolio/screenshots/02-filtered-results-desktop.png)
+
+### 모바일 결과 화면
+
+![Paper Recommender 모바일 결과](docs/portfolio/screenshots/04-filtered-results-mobile.png)
+
+## 한계와 다음 개선안
+
+이 프로젝트는 저비용 포트폴리오 서비스입니다. 상용 벡터 플랫폼을 흉내 내기 위해
+복잡성을 무조건 늘리지 않았습니다.
+
+### 1. 운영 반영은 아직 완전한 증분 배포가 아니다
+
+로컬 수집과 임베딩은 증분 방식입니다. 하지만 Fly.io에 반영할 때는 검토한
+artifact를 수동으로 교체합니다. 벡터가 바뀌면 `codes.npy`와 cluster 순서로
+재배열한 파일도 달라지므로 현재 방식에서는 큰 파일을 다시 올려야 합니다.
+
+실제 대규모 서비스로 확장한다면 다음 구조를 고려할 수 있습니다.
+
+```text
+base index
++ delta segment
++ tombstone
++ periodic compaction
+```
+
+- **delta segment**: 새 벡터와 수정 벡터만 담는 작은 추가 인덱스
+- **tombstone**: 삭제된 논문을 즉시 검색에서 제외하기 위한 삭제 표식
+- **compaction**: 쌓인 작은 segment를 주기적으로 합쳐 검색 효율을 회복하는 작업
+
+이 구조를 사용하면 매일 전체 artifact를 교체하지 않고 변경분만 업로드할 수
+있습니다. 이번 프로젝트에서는 예상 사용자 수와 유지보수 비용을 고려해 구현하지
+않았습니다.
+
+### 2. Autoencoder 압축은 연구 과제로 남겼다
+
+Autoencoder를 사용하면 더 작은 벡터 표현을 학습할 가능성이 있습니다. 하지만
+압축 모델 자체의 학습·배포·버전 관리가 추가됩니다. 제한된 예산에서는 PCA와
+int8 실험으로 품질과 용량의 관계를 먼저 검증하고, 단순한 int8 경로를 운영하는
+편이 적절했습니다.
+
+### 3. volume에는 비용이 남는다
+
+Machine은 idle 상태에서 정지하지만 volume은 유지되는 동안 과금됩니다. Fly.io
+공개 단가 기준 5GB volume은 월 `$0.75`입니다. 계정별 크레딧 적용 여부와 실제
+청구액은 Fly Dashboard의 Billing 화면에서 확인해야 합니다.
+
+## 상세 문서
+
+- [포트폴리오 case study](docs/portfolio/case-study.md)
+- [현재 운영 상태](docs/operations/current-state.md)
+- [Fly.io 저비용 배포 runbook](docs/deployment/fly-low-cost.md)
+- [압축 평가 기록](docs/evaluations/compression-runs.md)
+- [초기 설계 문서](docs/superpowers/specs/2026-05-18-paper-recommender-design.md)
+
+## arXiv 관련 고지
+
+이 프로젝트는 arXiv의 공개 상호운용성 인터페이스를 사용합니다. arXiv와 제휴하거나
+arXiv의 보증을 받은 서비스가 아닙니다.

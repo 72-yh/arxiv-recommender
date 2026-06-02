@@ -4,7 +4,7 @@
 
 Build a low-cost paper recommendation web service using arXiv metadata. The service recommends papers similar to a user-provided arXiv URL by using metadata embeddings, not PDF full text. The target operating scale is about 100 daily users, so the design prioritizes zero-cost or very low-cost hosting while preserving recommendation quality through measured vector compression.
 
-The current MVP uses a Fly.io low-cost deployment: one small Machine, one 4GB
+The current MVP uses a Fly.io low-cost deployment: one small Machine, one 5GB
 local volume, local SQLite, and a local vector index. The deployed corpus now
 contains 3,058,361 indexed papers up to OAI datestamp `2026-05-29`. Earlier
 Oracle Cloud Always Free and low-cost VPS options remain fallback targets, but
@@ -315,9 +315,10 @@ Target cost: below `$10/month`, preferably near the free allowance.
 
 The active deployment is `paper-recommender-72yh` on Fly.io. It uses one `shared-cpu-1x` Machine with 1GB RAM, one local volume, no managed database, no dedicated IPv4, and no extra Machines or regions. The Docker image contains app code only; the SQLite database and int8 vector index are uploaded to the mounted volume.
 
-The 3M target keeps the same single-Machine, local-file shape with a 4GB volume.
-This is a small volume-size change, not a move to a managed database or managed
-vector store.
+The 3M target keeps the same single-Machine, local-file shape. The volume was
+extended in place from 4GB to 5GB after the first current-corpus promotion.
+This remains a small volume-size change, not a move to a managed database or
+managed vector store.
 
 Cost guardrails:
 
@@ -426,7 +427,12 @@ These should be decided during future implementation planning:
 - Exact recall thresholds for promotion.
 - Whether the next corpus growth step can still fit within the current Fly
   volume and memory budget. The 3,058,361-paper artifact fits, but the mounted
-  4GB volume had only about 177MiB free after extraction.
+  4GB volume had only about 177MiB free after extraction before it was extended
+  in place to 5GB.
+- Whether a production-scale follow-up should replace manual reviewed artifact
+  replacement with a base index plus delta segments, tombstones, and periodic
+  compaction. The current local OAI sync and embedding path are incremental,
+  but Fly promotion intentionally remains manual for this portfolio service.
 
 ## Success Criteria
 

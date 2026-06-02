@@ -86,7 +86,7 @@ def test_readme_documents_container_deployment() -> None:
     assert "scripts\\evaluate_ivf_int8_index.py" in readme
     assert "PAPER_RECOMMENDER_INDEX_KIND=int8_mmap" in readme
     assert "PAPER_RECOMMENDER_INDEX_KIND=ivf_int8_mmap" in readme
-    assert "Compose project name is fixed to `paper_recommender`" in readme
+    assert "Compose project\nname은 `paper_recommender`로 고정했습니다." in readme
 
 
 def test_fly_config_uses_low_cost_single_machine() -> None:

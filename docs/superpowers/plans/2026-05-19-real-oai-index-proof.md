@@ -315,3 +315,21 @@ unfiltered top-10 request returned in 0.787s and the same request filtered to
 `cs.CL + cs.LG` returned in 2.322s. Both excluded the input paper. After
 extracting the 3,775,515,858-byte reviewed artifact, the mounted volume reported
 about 177MiB free. The existing Machine was stopped after verification.
+
+### Task 17: 5GB Volume Headroom Extension
+
+**Status:** Completed.
+
+**Goal:** Add a small amount of storage headroom without creating another Fly
+resource or changing the deployed application shape.
+
+- [x] Extend the existing `paper_recommender_data` volume in place from 4GB to
+  5GB after explicit review.
+- [x] Verify the existing Machine remained attached to the same volume.
+- [x] Verify no new Machine or volume was created.
+- [x] Record that Fly volumes can be extended but cannot be shrunk.
+
+**Volume extension result:** On 2026-06-02, Fly extended
+`vol_r7yykzj61oq8gm3r` in place from 4GB to 5GB and reported that the existing
+Machine did not need a restart. The deployment still uses one Machine and one
+volume.

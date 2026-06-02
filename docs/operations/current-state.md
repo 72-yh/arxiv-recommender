@@ -1,6 +1,6 @@
 # Current Operational State
 
-Last updated: 2026-06-01
+Last updated: 2026-06-02
 
 ## Deployment
 
@@ -8,7 +8,7 @@ Last updated: 2026-06-01
 - URL: `https://paper-recommender-72yh.fly.dev/`
 - Region: `sjc`
 - Machine: `2872010f093248`, `shared-cpu-1x`, 1GB RAM
-- Volume: `paper_recommender_data`, 4GB
+- Volume: `paper_recommender_data`, 5GB
 - Public networking: shared IPv4 plus dedicated IPv6
 - Idle policy: `min_machines_running = 0`, auto-start enabled, Machine stopped after verification when practical
 
@@ -40,6 +40,12 @@ SQLite, base int8 mmap arrays, and clustered int8 mmap arrays. After extraction,
 `df -h /app/data` reported about 177MiB free on the mounted 4GB volume. Keep any
 future growth step under explicit volume review.
 
+On 2026-06-02, the existing `paper_recommender_data` volume was extended in
+place from 4GB to 5GB. No Machine or volume was added, and Fly reported that a
+restart was not required. Fly volumes cannot be shrunk after extension. At the
+public list price of `$0.15/GB/month`, this increases the provisioned-volume
+list price by about `$0.15/month`.
+
 Keeping `min_machines_running = 0` remains the main compute cost guardrail. If the 1GB `shared-cpu-1x` Machine were left running for a full month in the current region, the listed monthly compute price is still below the user budget, but the operational target is lower than always-on usage because expected traffic is about 100 users and the app can auto-stop.
 
 ## Search Path
@@ -69,8 +75,15 @@ managed vector database or float32 vector copy.
 Daily OAI update orchestration now has a local wrapper:
 `scripts/run_daily_update.py`. It runs OAI sync with `int8_mmap` output,
 rebuilds local `ivf_int8_mmap` cluster files only when vectors changed, and runs
-artifact preflight against the reviewed 3M/4GB budget. It intentionally stops
+artifact preflight against the reviewed 3M/5GB budget. It intentionally stops
 before any Fly upload or deploy step so production mutations stay explicit.
+
+Local OAI ingestion and embedding are incremental. Production promotion still
+uses manual reviewed artifact replacement because changed base mmap arrays and
+clustered arrays are promoted as a reviewed file set. A production-scale next
+step would use a base index plus delta segments, tombstones, and periodic
+compaction so daily promotions upload only changed vectors and deletion
+markers.
 
 The lower-level sync script still accepts `--serving-index-kind int8_mmap` so
 new/modified/deleted OAI records rebuild the same serving artifact format that
@@ -226,14 +239,15 @@ The cold-start number includes Machine auto-start and first index load. Warm rec
 
 - The deployed app covers 3,058,361 papers up to OAI datestamp `2026-05-29` and
   uses clustered `ivf_int8_mmap` in production.
-- The mounted 4GB Fly volume had about 177MiB free after the latest extraction.
-  Review volume size before any further corpus growth.
+- The mounted Fly volume was extended in place from 4GB to 5GB on 2026-06-02.
+  The earlier 4GB promotion had about 177MiB free after extraction. Review
+  projected artifact size before any further corpus growth.
 - The web UI always requests 10 recommendations and does not expose a Top K control.
 - The web UI exposes a searchable multi-select category filter. Production
   `/api/categories` returned 176 named categories after the direct-link UI
   refresh, and multi-category recommendation filtering returned HTTP 200.
 - First request after an idle stop can be slow.
-- USearch f16 is fast on a small local slice, but its artifact size projects to roughly 916MB per 1M vectors and about 2.75GB for 3M vectors before SQLite and the existing int8 mmap index. That likely breaks the current 4GB full-corpus storage target unless it replaces, rather than duplicates, another artifact and passes a stricter quality gate.
+- USearch f16 is fast on a small local slice, but its artifact size projects to roughly 916MB per 1M vectors and about 2.75GB for 3M vectors before SQLite and the existing int8 mmap index. That likely breaks the current 5GB full-corpus storage target unless it replaces, rather than duplicates, another artifact and passes a stricter quality gate.
 - USearch i8 is smaller, projecting to roughly 1.6GB for 3M vectors, but the measured recall drop is too large to promote as the default path without more tuning.
 - IVF should be monitored on production traffic for insufficient-result cases
   under very narrow filters.
@@ -244,6 +258,6 @@ The cold-start number includes Machine auto-start and first index load. Warm rec
 
 The one-time production proof is deployed and verified. The Fly Machine was
 stopped after collecting smoke-test and UI screenshot evidence. Before
-resuming public access, review the 4GB volume headroom. If the proof no longer
+resuming public access, review the 5GB volume projection. If the proof no longer
 needs to remain recoverable, destroy the Fly app only after explicit approval
 and confirm in the dashboard that no volume or managed service remains.
