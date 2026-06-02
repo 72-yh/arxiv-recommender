@@ -265,6 +265,24 @@ def test_readme_is_an_accessible_korean_tech_column() -> None:
     assert "Open on arXiv" in readme
 
 
+def test_readme_uses_problem_solving_narrative_and_dated_snapshot() -> None:
+    readme = Path("README.md").read_text(encoding="utf-8")
+
+    assert readme.startswith("# Paper Recommender: arXiv 메타데이터 기반 논문 추천 시스템")
+    assert "[arXiv](https://arxiv.org/)" in readme
+    assert readme.index("## 프로젝트 개요") < readme.index("## 추천 시스템 설계")
+    assert readme.index("## 추천 시스템 설계") < readme.index("## 메타데이터 수집과 갱신")
+    assert readme.index("## 규모 확장에서 발생한 문제") < readme.index("## 저장 공간 최적화")
+    assert readme.index("## 폴더 구조") < readme.index("## 한계와 다음 개선안")
+    assert readme.index("## 한계와 다음 개선안") < readme.index("## 실행 및 재현")
+    assert "2026-05-29 OAI datestamp 기준 3,058,361편" in readme
+    assert "언어 모델" in readme
+    assert "src/paper_recommender/" in readme
+    assert "scripts/" in readme
+    assert "docs/" in readme
+    assert "tests/" in readme
+
+
 def test_docs_record_current_5gb_volume_and_manual_promotion_boundary() -> None:
     runbook = FLY_RUNBOOK.read_text(encoding="utf-8")
     current_state = CURRENT_STATE.read_text(encoding="utf-8")
